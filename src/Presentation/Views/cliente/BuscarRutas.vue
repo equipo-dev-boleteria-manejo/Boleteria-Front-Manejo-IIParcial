@@ -337,7 +337,7 @@
                   <span class="block text-xs font-bold text-slate-700">Comprobante de transferencia</span>
                   <span class="mt-1 block text-[11px] text-slate-500">
                     PNG, JPG, WEBP o PDF de hasta 5 MB. Los boletos quedarán en
-                    «Proceso de validacion» hasta que un oficinista apruebe el pago.
+                    «Proceso de validación» hasta que un oficinista apruebe el pago.
                   </span>
                   <input
                     ref="archivoInput"
@@ -426,6 +426,7 @@ import {
   supabaseConfigurado,
 } from '../../Utils/configuracion'
 import type { Boleto } from '../../../Domain/Entities/Boleto'
+import { EstadoBoleto } from '../../../Domain/Constants/EstadosSistema'
 
 type MetodoPagoOnline = 'Transferencia' | 'Tarjeta'
 
@@ -736,7 +737,7 @@ async function confirmar(): Promise<void> {
       fecha: actual.fecha,
       horaSalida: actual.horaSalida,
       metodoPago: metodoPago.value,
-      estado: esTransferencia ? 'Proceso de validacion' : 'Emitido',
+      estado: esTransferencia ? EstadoBoleto.PROCESO_VALIDACION : EstadoBoleto.EMITIDO,
       total: Number(resultado.total ?? 0),
       ventaId: resultado.ventaId,
       mensaje: esTransferencia

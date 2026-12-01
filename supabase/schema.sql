@@ -159,7 +159,7 @@ CREATE TABLE IF NOT EXISTS "Boletos" (
     "EsDiscapacitado" BOOLEAN DEFAULT FALSE,
     "EsTerceraEdad" BOOLEAN DEFAULT FALSE,
     "DescuentoAplicado" NUMERIC(5,4) DEFAULT 0,
-    "Estado" VARCHAR(30) DEFAULT 'Reservado' CHECK ("Estado" IN ('Reservado', 'Proceso de validacion', 'Aprobado', 'Emitido', 'Cancelado', 'Abordado', 'NoAbordo')),
+    "Estado" VARCHAR(30) DEFAULT 'Reservado' CHECK ("Estado" IN ('Reservado', 'Proceso de validación', 'Aprobado', 'Emitido', 'Cancelado', 'Abordado', 'NoAbordo')),
     "CodigoQr" TEXT,
     "CodigoBarras" TEXT,
     "PrecioFinal" NUMERIC(10,2) NOT NULL,
