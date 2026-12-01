@@ -41,7 +41,7 @@ export type EstadoVenta = (typeof EstadoVenta)[keyof typeof EstadoVenta]
 
 export const EstadoBoleto = {
   RESERVADO: 'Reservado',
-  PROCESO_VALIDACION: 'Proceso de validacion',
+  PROCESO_VALIDACION: 'Proceso de validación',
   APROBADO: 'Aprobado',
   EMITIDO: 'Emitido',
   CANCELADO: 'Cancelado',
