@@ -198,6 +198,35 @@ describe('useBuses', () => {
     expect(mocks.obtenerTodos).toHaveBeenCalledTimes(1);
   });
 
+  it('debe reenviar marca, grupo, propietario y plantilla al guardar el bus', async () => {
+    const { guardarBus } = useBuses();
+
+    await guardarBus({
+      id: 5,
+      numero: '25',
+      placa: 'PBA-1234',
+      totalAsientos: 45,
+      estructura: 'DosPisos',
+      marcaChasis: 'Volvo',
+      marcaCarroceria: 'Marcopolo',
+      grupoId: 10,
+      propietario: 'Ana Pérez',
+      plantillaId: 902,
+    });
+
+    expect(mocks.actualizarBusEjecutar).toHaveBeenCalledWith(5, {
+      numero: '25',
+      placa: 'PBA-1234',
+      totalAsientos: 45,
+      estructura: 'DosPisos',
+      marcaChasis: 'Volvo',
+      marcaCarroceria: 'Marcopolo',
+      grupoId: 10,
+      propietario: 'Ana Pérez',
+      plantillaId: 902,
+    });
+  });
+
   it('debe incluir el estado al guardar si se indica', async () => {
     const { guardarBus } = useBuses();
 

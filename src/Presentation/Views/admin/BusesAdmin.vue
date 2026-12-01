@@ -70,6 +70,7 @@
 
         <CreateButton
           label="Registrar bus"
+          :class="vista.boton"
           @click="abrirNuevoBus"
         />
       </div>
@@ -102,25 +103,25 @@
           {{ errorGeneral }}
         </p>
         <div class="mt-4 flex justify-center">
-          <ButtonBase :loading="cargandoCatalogo" @click="recargarCatalogo">Reintentar</ButtonBase>
+          <ButtonBase :loading="cargandoCatalogo" :class="vista.boton" @click="recargarCatalogo">Reintentar</ButtonBase>
         </div>
       </div>
 
       <!-- Estado vacío cuando no hay buses en general -->
       <div v-else-if="!buses.length" class="px-5 py-12 text-center sm:px-6">
         <div
-          class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-2xl"
+          class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl text-2xl"
+          :class="vista.fondo"
           aria-hidden="true"
         >
           🚌
         </div>
         <h3 class="mt-4 text-base font-bold text-slate-800">No hay buses registrados</h3>
         <p class="mx-auto mt-1 max-w-md text-xs leading-relaxed text-slate-500">
-          Aún no existe ninguna unidad en el catálogo de flota. Registra el primer bus para comenzar
-          a gestionar la operación.
+          Aún no existen buses disponibles para tu cooperativa. Registra el primero para comenzar a gestionar tu flota.
         </p>
-        <div class="mt-4 flex justify-center">
-          <ButtonBase @click="abrirNuevoBus">Registrar primer bus</ButtonBase>
+        <div class="mt-4 flex flex-wrap justify-center gap-2">
+          <ButtonBase :class="vista.boton" @click="abrirNuevoBus">Registrar primer bus</ButtonBase>
         </div>
       </div>
 
@@ -163,12 +164,13 @@
             <tr
               v-for="bus in busesPaginados"
               :key="bus.id ?? bus.placa"
-              class="hover:bg-blue-50/50 transition-colors"
+              class="hover:bg-slate-50 transition-colors"
             >
               <td class="px-6 py-3">
                 <div class="flex items-center gap-3">
                   <div
-                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-base ring-1 ring-blue-100"
+                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-base ring-1"
+                    :class="[vista.fondo, vista.borde]"
                     aria-hidden="true"
                   >
                     🚌
@@ -342,12 +344,12 @@
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <!-- Información de la cooperativa vinculada -->
-          <div class="rounded-xl border border-blue-100 bg-blue-50/70 p-3 sm:col-span-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-            <div class="flex items-center gap-2 text-blue-900 font-semibold">
+          <div class="rounded-xl border p-3 sm:col-span-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs" :class="[vista.borde, vista.fondo]">
+            <div class="flex items-center gap-2 font-semibold" :class="vista.acentoTexto">
               <span>🏢 Cooperativa asignada:</span>
-              <span class="font-bold text-blue-700">Cooperativa N.º {{ cooperativaId }}</span>
+              <span class="font-bold">{{ nombreCooperativa || `Cooperativa N.º ${cooperativaId}` }}</span>
             </div>
-            <span class="text-[10px] uppercase font-bold text-blue-600 bg-white px-2 py-0.5 rounded-md border border-blue-200 self-start sm:self-auto">
+            <span class="text-[10px] uppercase font-bold bg-white px-2 py-0.5 rounded-md border self-start sm:self-auto" :class="[vista.borde, vista.acentoTexto]">
               Vinculación automática por sesión
             </span>
           </div>
@@ -404,7 +406,8 @@
                 :value="nuevaEstructura"
                 :disabled="busesLoading"
                 required
-                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-colors focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed appearance-none pr-10"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-colors focus:ring-2 focus:outline-none disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed appearance-none pr-10"
+                :class="vista.foco"
                 @change="onEstructuraNueva"
               >
                 <option value="UnPiso">Un piso (Estándar)</option>
@@ -418,6 +421,104 @@
             </div>
             <p class="text-[11px] text-slate-400">Distribución física de la unidad.</p>
           </div>
+
+          <div class="space-y-1.5">
+            <label
+              for="modal-nuevo-bus-grupo"
+              class="block text-xs font-bold uppercase tracking-wider text-slate-600"
+            >
+              Grupo operativo <span class="text-red-500">*</span>
+            </label>
+            <select
+              id="modal-nuevo-bus-grupo"
+              v-model.number="nuevoGrupoId"
+              :disabled="busesLoading || sinGruposOperativos"
+              required
+              class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-colors focus:ring-2 focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
+              :class="vista.foco"
+            >
+              <option v-for="grupo in gruposOperativos" :key="grupo.id" :value="grupo.id">
+                {{ grupo.nombre }}
+              </option>
+            </select>
+            <p v-if="sinGruposOperativos" class="text-[11px] text-slate-500">
+              No hay grupos de tu cooperativa. Crea un grupo antes de registrar buses.
+            </p>
+            <p v-else class="text-[11px] text-slate-400">
+              Solo se muestran grupos de tu cooperativa.
+            </p>
+          </div>
+
+          <div class="space-y-1.5">
+            <label
+              for="modal-nuevo-bus-plantilla"
+              class="block text-xs font-bold uppercase tracking-wider text-slate-600"
+            >
+              Plantilla de asientos
+            </label>
+            <select
+              id="modal-nuevo-bus-plantilla"
+              v-model.number="nuevoPlantillaId"
+              :disabled="busesLoading"
+              class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-colors focus:ring-2 focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
+              :class="vista.foco"
+            >
+              <option :value="null">Sin plantilla asignada</option>
+              <option v-for="plantilla in plantillasDisponibles" :key="plantilla.id" :value="plantilla.id">
+                {{ plantilla.nombre }}
+              </option>
+            </select>
+            <p class="text-[11px] text-slate-400">
+              Incluye las plantillas base reutilizables y las de tu cooperativa.
+            </p>
+          </div>
+
+          <div class="space-y-1.5">
+            <label
+              for="modal-nuevo-bus-chasis"
+              class="block text-xs font-bold uppercase tracking-wider text-slate-600"
+            >
+              Marca de chasis <span class="text-red-500">*</span>
+            </label>
+            <select
+              id="modal-nuevo-bus-chasis"
+              v-model="nuevaMarcaChasis"
+              :disabled="busesLoading"
+              required
+              class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-colors focus:ring-2 focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
+              :class="vista.foco"
+            >
+              <option v-for="marca in marcasChasis" :key="marca" :value="marca">{{ marca }}</option>
+            </select>
+          </div>
+
+          <div class="space-y-1.5">
+            <label
+              for="modal-nuevo-bus-carroceria"
+              class="block text-xs font-bold uppercase tracking-wider text-slate-600"
+            >
+              Marca de carrocería <span class="text-red-500">*</span>
+            </label>
+            <select
+              id="modal-nuevo-bus-carroceria"
+              v-model="nuevaMarcaCarroceria"
+              :disabled="busesLoading"
+              required
+              class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-colors focus:ring-2 focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
+              :class="vista.foco"
+            >
+              <option v-for="marca in marcasCarroceria" :key="marca" :value="marca">{{ marca }}</option>
+            </select>
+          </div>
+
+          <InputBase
+            id="modal-nuevo-bus-propietario"
+            v-model="nuevoPropietario"
+            label="Socio / dueño (opcional)"
+            placeholder="Nombre del propietario"
+            :disabled="busesLoading"
+            container-class="sm:col-span-2"
+          />
         </div>
       </form>
 
@@ -430,9 +531,10 @@
           Cancelar
         </ButtonBase>
         <ButtonBase
-          type="submit"
-          form="form-crear-bus-modal"
+          type="button"
           :loading="busesLoading"
+          :class="vista.boton"
+          @click="manejarRegistrarBusModal"
         >
           Registrar Bus
         </ButtonBase>
@@ -442,6 +544,10 @@
     <EditarBusModal
       v-model="mostrarEdicion"
       :bus="busEnEdicion"
+      :grupos="gruposOperativos"
+      :plantillas="plantillasDisponibles"
+      :marcas-chasis="marcasChasis"
+      :marcas-carroceria="marcasCarroceria"
       :loading="busesLoading"
       :error="busesError"
       @save="manejarGuardarBus"
@@ -465,7 +571,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, getCurrentInstance, onMounted, ref, watch } from 'vue'
 import CardBase from '../../Components/CardBase.vue'
 import ButtonBase from '../../Components/ButtonBase.vue'
 import ActionButton from '../../Components/ActionButton.vue'
@@ -480,11 +586,13 @@ import InputBase from '../../Components/InputBase.vue'
 import ModalBase from '../../Components/ModalBase.vue'
 import EditarBusModal from '../../Components/EditarBusModal.vue'
 import ReportarIncidenteModal from '../../Components/ReportarIncidenteModal.vue'
+import { useVistaTema } from '../../Composables/useVistaTema'
 import { usePlacaValidation } from '../../Composables/usePlacaValidation'
 import { useBusFormValidation } from '../../Composables/useBusFormValidation'
 import { useFeedback } from '../../Composables/useFeedback'
 import { usePagination } from '../../Composables/usePagination'
 import { useBuses, type GuardarBusInput } from '../../Composables/useBuses'
+import { useOperacionRemota } from '../../Composables/useOperacionRemota'
 import { useControlBuses } from '../../Composables/useControlBuses'
 import {
   useReportarIncidente,
@@ -492,16 +600,23 @@ import {
 } from '../../Composables/useReportarIncidente'
 import { useAuthStore } from '../../Store/authStore'
 import { useUiStore } from '../../Store/uiStore'
+import { useOperacionStore } from '../../Store/operacionStore'
 import { EstadoBus } from '../../../Domain/Constants/EstadosSistema'
+import { esSuperAdmin } from '../../../Domain/Constants/SuperAdmin'
 import type { Bus } from '../../../Domain/Entities/Bus'
 
 type EstructuraBus = 'UnPiso' | 'DosPisos'
 
+const vista = useVistaTema()
 const authStore = useAuthStore()
 const uiStore = useUiStore()
 const { showSuccess, showError, showWarning, confirm } = useFeedback()
 
-const cooperativaId = authStore.user?.cooperativaId ?? 1
+const idSesion = authStore.user?.cooperativaId
+const cooperativaId = typeof idSesion === 'number' && idSesion > 0 ? idSesion : 1
+const esSuper = esSuperAdmin(authStore.user?.email)
+// El superadmin consulta la flota completa; el resto solo su cooperativa.
+const cooperativaIdFiltro = esSuper ? undefined : cooperativaId
 
 const {
   buses,
@@ -509,6 +624,10 @@ const {
   loading: busesLoading,
   error: busesError,
   cargarBuses,
+  cargarGruposRemotos,
+  resolverCooperativa,
+  gruposRemotos,
+  cooperativaResuelta,
   registrarBus,
   guardarBus,
   limpiarError: limpiarErrorBuses,
@@ -539,6 +658,45 @@ const {
 } = useReportarIncidente(cooperativaId)
 
 nuevoBus.value.cooperativaId = cooperativaId
+
+// Catálogos operativos (grupos y marcas). En pruebas sin Pinia se usan valores
+// de respaldo para que el formulario siga siendo funcional.
+const piniaEnApp = Boolean(getCurrentInstance()?.appContext.config.globalProperties.$pinia)
+const operacion = useOperacionStore()
+const remoto = piniaEnApp ? useOperacionRemota() : null
+const nombreCooperativa = computed(
+  () => operacion?.obtenerCooperativa(cooperativaId)?.nombre ?? '',
+)
+const CHASIS_RESPALDO = ['Mercedes-Benz', 'Volvo', 'Hino', 'Scania', 'Volkswagen', 'Chevrolet', 'Isuzu']
+const CARROCERIA_RESPALDO = ['Marcopolo', 'Busscar', 'King Long', 'Yutong', 'Higer', 'Ayats', 'Imce']
+
+// Solo pueden enviarse como GrupoId los grupos de Supabase que pertenecen a la
+// cooperativa de la sesión. Un ID de otra cooperativa (o del localStorage) no
+// debe asociarse a este bus.
+const gruposRemotosDisponibles = computed(() =>
+  gruposRemotos.value.filter((grupo) => grupo.cooperativaId === cooperativaId),
+)
+const sinGruposOperativos = computed(() => gruposRemotosDisponibles.value.length === 0)
+const gruposOperativos = computed(() =>
+  gruposRemotosDisponibles.value.map((grupo) => ({ id: grupo.id, nombre: grupo.nombre })),
+)
+const plantillasDisponibles = computed(() => {
+  return operacion.plantillas.filter(
+    (plantilla) => plantilla.cooperativaId === 0 || plantilla.cooperativaId === cooperativaId,
+  )
+})
+const marcasChasis = computed(() =>
+  operacion ? operacion.marcasChasis.filter((m) => m.estado === 'Activo').map((m) => m.nombre) : CHASIS_RESPALDO,
+)
+const marcasCarroceria = computed(() =>
+  operacion ? operacion.marcasCarroceria.filter((m) => m.estado === 'Activo').map((m) => m.nombre) : CARROCERIA_RESPALDO,
+)
+
+const nuevoGrupoId = ref<number | null>(null)
+const nuevaMarcaChasis = ref<string>(CHASIS_RESPALDO[0])
+const nuevaMarcaCarroceria = ref<string>(CARROCERIA_RESPALDO[0])
+const nuevoPropietario = ref('')
+const nuevoPlantillaId = ref<number | null>(null)
 
 // Filtros y búsqueda reactiva
 const busqueda = ref('')
@@ -882,12 +1040,35 @@ function onEstructuraNueva(event: Event) {
 
 function abrirNuevoBus() {
   resetFormNuevoBus()
+  limpiarErrorBuses()
   nuevoBus.value.numero = ''
   nuevoBus.value.placa = ''
   nuevoBus.value.totalAsientos = 40
   nuevoBus.value.estructura = 'UnPiso'
-  nuevoBus.value.cooperativaId = cooperativaId
+  nuevoBus.value.cooperativaId = cooperativaResuelta.value ?? cooperativaId
+
+  nuevaMarcaChasis.value = marcasChasis.value[0] ?? ''
+  nuevaMarcaCarroceria.value = marcasCarroceria.value[0] ?? ''
+  nuevoPropietario.value = ''
+  nuevoPlantillaId.value = plantillasDisponibles.value[0]?.id ?? null
+  nuevoGrupoId.value = gruposOperativos.value[0]?.id ?? null
+  // El modal se abre de inmediato: esperar a Supabase aquí hacía que el clic
+  // tardara en responder cuando la red está lenta o el proyecto está pausado.
   mostrarNuevoBusModal.value = true
+
+  void Promise.all([
+    cargarGruposRemotos(),
+    resolverCooperativa(authStore.user?.cooperativaId),
+  ]).then(() => {
+    if (!mostrarNuevoBusModal.value) return
+    nuevoBus.value.cooperativaId = cooperativaResuelta.value ?? cooperativaId
+    if (
+      nuevoGrupoId.value === null ||
+      !gruposOperativos.value.some((grupo) => grupo.id === nuevoGrupoId.value)
+    ) {
+      nuevoGrupoId.value = gruposOperativos.value[0]?.id ?? null
+    }
+  })
 }
 
 function cerrarNuevoBusModal() {
@@ -897,7 +1078,14 @@ function cerrarNuevoBusModal() {
 }
 
 async function manejarRegistrarBusModal() {
-  if (!validarNuevoBus()) {
+  const catalogosCompletos = Boolean(nuevaMarcaChasis.value && nuevaMarcaCarroceria.value)
+  const grupoValido =
+    nuevoGrupoId.value !== null &&
+    gruposOperativos.value.some((grupo) => grupo.id === nuevoGrupoId.value)
+  if (!validarNuevoBus() || !catalogosCompletos || !grupoValido) {
+    showError(
+      'Revisa los campos obligatorios: número, placa ANT, capacidad, chasis, carrocería y grupo de tu cooperativa.',
+    )
     return
   }
 
@@ -905,7 +1093,13 @@ async function manejarRegistrarBusModal() {
   nuevoBus.value.placa = nuevaPlaca.value
   nuevoBus.value.totalAsientos = nuevosAsientos.value
   nuevoBus.value.estructura = nuevaEstructura.value
-  nuevoBus.value.cooperativaId = cooperativaId
+  nuevoBus.value.cooperativaId = cooperativaResuelta.value ?? cooperativaId
+  // El grupo siempre existe en Supabase y pertenece a la cooperativa de la sesión.
+  nuevoBus.value.grupoId = nuevoGrupoId.value
+  nuevoBus.value.plantillaId = nuevoPlantillaId.value
+  nuevoBus.value.marcaChasis = nuevaMarcaChasis.value
+  nuevoBus.value.marcaCarroceria = nuevaMarcaCarroceria.value
+  nuevoBus.value.propietario = nuevoPropietario.value
 
   const numero = nuevoNumero.value
   const exito = await registrarBus()
@@ -1005,13 +1199,14 @@ watch(reporteSuccess, async (exito) => {
     showSuccess(mensaje)
   }
 
-  await cargarBuses()
+  await cargarBuses(cooperativaIdFiltro)
   await cargarBusesActivos()
 })
 
 async function recargarCatalogo() {
   limpiarMensajesControl()
-  await Promise.all([cargarBuses(), cargarBusesActivos()])
+  await Promise.all([cargarBuses(cooperativaIdFiltro), cargarBusesActivos()])
+  if (remoto && !esSuper) await remoto.sincronizarGruposYBuses(cooperativaId)
 }
 
 function limpiarErrores() {
@@ -1093,11 +1288,20 @@ async function confirmarCambioEstado(bus: Bus, accion: AccionEstado) {
   showSuccess(mensajeExito)
   limpiarMensajesControl()
 
-  // Se recarga el catálogo completo
-  await cargarBuses()
+  // Se recarga el catálogo completo de la cooperativa
+  await cargarBuses(cooperativaIdFiltro)
 }
 
 onMounted(() => {
   void cargarBusesActivos()
+  void cargarGruposRemotos()
+  void resolverCooperativa(authStore.user?.cooperativaId).then((resuelto) => {
+    // Si la sesión traía el ID local 1, recargamos con el ID real ya resuelto.
+    if (resuelto !== cooperativaIdFiltro) void cargarBuses(cooperativaIdFiltro)
+  })
+  if (remoto && !esSuper) {
+    void remoto.sincronizarCooperativa(cooperativaId)
+    void remoto.sincronizarGruposYBuses(cooperativaId)
+  }
 })
 </script>

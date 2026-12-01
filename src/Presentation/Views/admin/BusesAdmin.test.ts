@@ -15,8 +15,33 @@ const uiMocks = vi.hoisted(() => ({
   showToast: vi.fn(),
 }))
 
+const storeMocks = vi.hoisted(() => ({
+  plantillas: [] as Array<{
+    id: number
+    nombre: string
+    cooperativaId: number
+    filas: number
+    columnas: number
+  }>,
+}))
+
 vi.mock('../../Store/uiStore', () => ({
   useUiStore: () => uiMocks,
+}))
+
+vi.mock('../../Store/operacionStore', () => ({
+  useOperacionStore: () => ({
+    plantillas: storeMocks.plantillas,
+    marcasChasis: [
+      { id: 1, nombre: 'Mercedes-Benz', estado: 'Activo' },
+      { id: 2, nombre: 'Volvo', estado: 'Activo' },
+    ],
+    marcasCarroceria: [
+      { id: 1, nombre: 'Marcopolo', estado: 'Activo' },
+      { id: 2, nombre: 'Busscar', estado: 'Activo' },
+    ],
+    obtenerCooperativa: vi.fn(() => ({ nombre: 'Cooperativa Demo' })),
+  }),
 }))
 
 vi.mock('../../Store/authStore', () => ({
@@ -46,6 +71,10 @@ const EditarBusModalStub = defineComponent({
   props: {
     modelValue: Boolean,
     bus: Object,
+    grupos: Array,
+    plantillas: Array,
+    marcasChasis: Array,
+    marcasCarroceria: Array,
     loading: Boolean,
     error: String,
   },
@@ -148,6 +177,11 @@ function crearEstado() {
     totalAsientos: 40,
     estructura: 'UnPiso' as 'UnPiso' | 'DosPisos',
   })
+  const gruposRemotos = ref([
+    { id: 10, nombre: 'Grupo Central', cooperativaId: 2 },
+    { id: 11, nombre: 'Grupo Ajeno', cooperativaId: 3 },
+  ])
+  const cooperativaResuelta = ref(2)
   const busesLoading = ref(false)
   const busesError = ref('')
   const cargarBuses = vi.fn().mockResolvedValue(undefined)
@@ -206,6 +240,8 @@ function crearEstado() {
   return {
     buses,
     nuevoBus,
+    gruposRemotos,
+    cooperativaResuelta,
     busesLoading,
     busesError,
     cargarBuses,
@@ -242,6 +278,10 @@ function conectarMocks() {
     loading: estado.busesLoading,
     error: estado.busesError,
     cargarBuses: estado.cargarBuses,
+    cargarGruposRemotos: vi.fn().mockResolvedValue(undefined),
+    resolverCooperativa: vi.fn().mockImplementation(async (id?: number | null) => id ?? 2),
+    gruposRemotos: estado.gruposRemotos,
+    cooperativaResuelta: estado.cooperativaResuelta,
     registrarBus: estado.registrarBus,
     guardarBus: estado.guardarBus,
     reportarIncidenteYRefrescar: vi.fn(),
@@ -304,6 +344,39 @@ beforeEach(() => {
   vi.mocked(useBuses).mockReset()
   vi.mocked(useControlBuses).mockReset()
   vi.mocked(useReportarIncidente).mockReset()
+
+  storeMocks.plantillas.splice(
+    0,
+    storeMocks.plantillas.length,
+    {
+      id: 901,
+      nombre: 'Sin baño',
+      cooperativaId: 0,
+      filas: 5,
+      columnas: 10,
+    },
+    {
+      id: 902,
+      nombre: 'Con baño al fondo',
+      cooperativaId: 0,
+      filas: 5,
+      columnas: 10,
+    },
+    {
+      id: 903,
+      nombre: 'Puerta al medio',
+      cooperativaId: 0,
+      filas: 5,
+      columnas: 10,
+    },
+    {
+      id: 904,
+      nombre: 'Plantilla cooperativa',
+      cooperativaId: 2,
+      filas: 5,
+      columnas: 10,
+    },
+  )
 
   estado = crearEstado()
   conectarMocks()
@@ -545,11 +618,64 @@ describe('BusesAdmin', () => {
       placa: 'PBD-3456',
       totalAsientos: 48,
       estructura: 'DosPisos',
+      grupoId: 10,
+      plantillaId: 901,
     })
     expect(uiMocks.showToast).toHaveBeenCalledWith(
       expect.stringContaining('agregó correctamente al catálogo de flota'),
       'success',
       3000,
+    )
+  })
+
+  it('debe registrar solo con un grupo de la cooperativa y una plantilla base', async () => {
+    const wrapper = montarVista()
+
+    await buscarBoton(wrapper, 'Registrar bus')?.trigger('click')
+    await flushPromises()
+
+    const opcionesGrupo = wrapper.find('#modal-nuevo-bus-grupo').findAll('option')
+    expect(opcionesGrupo.map((opcion) => opcion.text())).toEqual(['Grupo Central'])
+    expect(wrapper.text()).not.toContain('Sin grupo (opcional)')
+    expect(wrapper.find('#modal-nuevo-bus-plantilla').findAll('option').length).toBeGreaterThan(1)
+
+    await wrapper.find('#modal-nuevo-bus-numero').setValue('41')
+    await wrapper.find('#modal-nuevo-bus-placa').setValue('PBC-4567')
+    await wrapper.find('#modal-nuevo-bus-asientos').setValue('42')
+    await buscarBoton(wrapper, 'Registrar Bus')?.trigger('click')
+    await flushPromises()
+
+    expect(estado.registrarBus).toHaveBeenCalledTimes(1)
+    expect(estado.nuevoBus.value).toMatchObject({
+      numero: '41',
+      placa: 'PBC-4567',
+      grupoId: 10,
+      plantillaId: 901,
+      cooperativaId: 2,
+    })
+  })
+
+  it('debe bloquear el registro cuando no hay grupos de la cooperativa', async () => {
+    estado.gruposRemotos.value = []
+    const wrapper = montarVista()
+
+    await buscarBoton(wrapper, 'Registrar bus')?.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('#modal-nuevo-bus-grupo').findAll('option')).toHaveLength(0)
+    expect(wrapper.text()).toContain('Crea un grupo antes de registrar buses.')
+
+    await wrapper.find('#modal-nuevo-bus-numero').setValue('41')
+    await wrapper.find('#modal-nuevo-bus-placa').setValue('PBC-4567')
+    await wrapper.find('#modal-nuevo-bus-asientos').setValue('42')
+    await buscarBoton(wrapper, 'Registrar Bus')?.trigger('click')
+    await flushPromises()
+
+    expect(estado.registrarBus).not.toHaveBeenCalled()
+    expect(uiMocks.showToast).toHaveBeenCalledWith(
+      expect.stringContaining('grupo de tu cooperativa'),
+      'error',
+      4000,
     )
   })
 

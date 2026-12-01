@@ -8,6 +8,9 @@ export class Bus {
   public marcaCarroceria?: string;
   public anio?: number;
   public fotoUrl?: string;
+  public grupoId?: number | null;
+  public propietario?: string;
+  public plantillaId?: number | null;
   public estructura: EstructuraBus = 'UnPiso';
   public createdAt?: Date;
 
