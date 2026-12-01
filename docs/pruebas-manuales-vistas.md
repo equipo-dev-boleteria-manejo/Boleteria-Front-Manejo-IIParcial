@@ -64,8 +64,16 @@ Todas usan la contraseña **`Demo1234!`**.
 | cliente | `cliente.demo@boleteria-demo.com` | `1712345675` |
 | cliente (otro pasajero) | `cliente2.demo@boleteria-demo.com` | `1712345717` |
 | oficinista | `oficinista.demo@boleteria-demo.com` | `1712345683` |
-| admin | `admin.demo@boleteria-demo.com` | `1712345691` |
+| administrador principal (superadmin) | `admin.demo@boleteria-demo.com` | `1712345691` |
+| usuario cooperativa (admin de cooperativa) | `cooperativa.demo@boleteria-demo.com` | `1712345750` |
 | chofer | `chofer.demo@boleteria-demo.com` | `1712345709` |
+| encargado | `encargado.demo@boleteria-demo.com` | `1712345733` |
+| ayudante | `ayudante.demo@boleteria-demo.com` | `1712345725` |
+
+El superadmin ve Dashboard, Cooperativas, Marcas de Buses, Provincias y Ciudades
+y Gestión de Usuarios. El usuario cooperativa ve Perfil de Cooperativa, Tipos de Asiento,
+Plantillas de Asientos, Grupos de Buses, Flota y Buses, Frecuencias, Hojas de
+Ruta y Gestión de Usuarios.
 
 Cédulas adicionales usadas solo como pasajeros en boletos:
 
@@ -202,8 +210,7 @@ boletos; aprobar emite los boletos y rechazar los cancela.
 
 ## 7. VentaBoletos.vue (oficinista)
 
-1. Iniciar sesión con `oficinista.demo@boleteria-demo.com` (o con
-   `admin.demo@boleteria-demo.com`).
+1. Iniciar sesión con `oficinista.demo@boleteria-demo.com`.
 2. Entrar a `/oficinista/venta-boletos`.
 3. Verificar el control de acceso: al iniciar sesión como `cliente`, la ruta no
    debe ser accesible para ese rol.
@@ -235,7 +242,7 @@ quedan persistidos y visibles en MisBoletos.
 ## 8. Checklist rápido
 
 - [ ] `npm run seed:test` termina sin errores y muestra el resumen de cuentas.
-- [ ] Las 5 cuentas demo pueden iniciar sesión con `Demo1234!`.
+- [ ] Las 8 cuentas demo pueden iniciar sesión con `Demo1234!`.
 - [ ] BuscarRutas muestra solo rutas vendibles y la ocupación correcta.
 - [ ] MisBoletos filtra por cédula y muestra los 4 grupos del cliente demo.
 - [ ] AprobarPago lista 2 pendientes y bloquea la que no tiene comprobante.
