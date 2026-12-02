@@ -5,11 +5,13 @@
 
 import { supabase } from '../Api/supabaseClient';
 import { Venta } from '../../Domain/Entities/Venta';
+import type { VentaHistorial } from '../../Domain/Entities/VentaHistorial';
 import { EstadoVenta, MetodoPago } from '../../Domain/Constants/EstadosSistema';
 import type {
   IVentaRepository,
   VentaPayload,
 } from '../../Domain/Repositories/IVentaRepository';
+import type { IVentaHistorialRepository } from '../../Domain/Repositories/IVentaHistorialRepository';
 import {
   VentaException,
   VentaNoEncontradaException,
@@ -31,7 +33,29 @@ interface VentaRow {
   FechaVenta: string | null;
 }
 
-export class SupabaseVentasRepository implements IVentaRepository {
+interface UsuarioVendedorRow {
+  Id: string;
+  Nombres: string | null;
+  Apellidos: string | null;
+  Cedula: string | null;
+  CooperativaId: number | null;
+}
+
+interface BoletoHistorialRow {
+  Id: number;
+  VentaId: number;
+  AsientoId: number;
+  CedulaPasajero: string | null;
+  NombresPasajero: string | null;
+  ApellidosPasajero: string | null;
+  CodigoQr: string | null;
+  CodigoBarras: string | null;
+  Estado: string;
+}
+
+export class SupabaseVentasRepository
+  implements IVentaRepository, IVentaHistorialRepository
+{
   private readonly TABLA_VENTAS = 'Ventas';
   private readonly BUCKET_COMPROBANTES = 'comprobantes';
 
@@ -132,6 +156,117 @@ export class SupabaseVentasRepository implements IVentaRepository {
     }
 
     return (data as VentaRow[]).map((row) => this.mapRowToEntity(row));
+  }
+
+  /**
+   * Historial completo de ventas para el panel del oficinista. Se obtienen las
+   * ventas, los datos del vendedor y los boletos emitidos para poder filtrar
+   * también por cédula, pasajero o código de boleto.
+   */
+  async listarHistorial(cooperativaId?: number | null): Promise<VentaHistorial[]> {
+    const { data: ventasData, error: errorVentas } = await supabase
+      .from(this.TABLA_VENTAS)
+      .select('*')
+      .order('FechaVenta', { ascending: false })
+      .limit(500);
+
+    if (errorVentas) {
+      throw new VentaException(`Error al listar el historial de ventas: ${errorVentas.message}`);
+    }
+
+    let ventas = (ventasData ?? []) as VentaRow[];
+    const vendedorIds = Array.from(
+      new Set(
+        ventas
+          .map((venta) => venta.UsuarioVendedorId)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
+
+    let usuarios: UsuarioVendedorRow[] = [];
+    if (vendedorIds.length) {
+      const { data: usuariosData, error: errorUsuarios } = await supabase
+        .from('Usuarios')
+        .select('Id,Nombres,Apellidos,Cedula,CooperativaId')
+        .in('Id', vendedorIds);
+
+      if (errorUsuarios) {
+        throw new VentaException(
+          `Error al listar los vendedores del historial: ${errorUsuarios.message}`,
+        );
+      }
+      usuarios = (usuariosData ?? []) as UsuarioVendedorRow[];
+    }
+
+    if (typeof cooperativaId === 'number' && cooperativaId > 0) {
+      const permitidos = new Set(
+        usuarios
+          .filter((usuario) => usuario.CooperativaId === cooperativaId)
+          .map((usuario) => String(usuario.Id)),
+      );
+      ventas = ventas.filter(
+        (venta) => venta.UsuarioVendedorId && permitidos.has(String(venta.UsuarioVendedorId)),
+      );
+    }
+
+    if (!ventas.length) return [];
+
+    const { data: boletosData, error: errorBoletos } = await supabase
+      .from('Boletos')
+      .select('*')
+      .in(
+        'VentaId',
+        ventas.map((venta) => venta.Id),
+      )
+      .order('Id', { ascending: true });
+
+    if (errorBoletos) {
+      throw new VentaException(
+        `Error al listar los boletos del historial: ${errorBoletos.message}`,
+      );
+    }
+
+    const boletosPorVenta = new Map<number, BoletoHistorialRow[]>();
+    ((boletosData ?? []) as BoletoHistorialRow[]).forEach((boleto) => {
+      const lista = boletosPorVenta.get(boleto.VentaId) ?? [];
+      lista.push(boleto);
+      boletosPorVenta.set(boleto.VentaId, lista);
+    });
+
+    return ventas.map((venta) => {
+      const usuario = usuarios.find(
+        (item) => String(item.Id) === String(venta.UsuarioVendedorId),
+      );
+      const nombre = [usuario?.Nombres, usuario?.Apellidos]
+        .filter(Boolean)
+        .join(' ')
+        .trim();
+      const vendedorId = venta.UsuarioVendedorId;
+
+      return {
+        id: venta.Id,
+        fecha: venta.FechaVenta,
+        rutaId: venta.RutaId,
+        origen: venta.CiudadOrigenVenta,
+        destino: venta.CiudadDestinoVenta,
+        total: Number(venta.Total ?? 0),
+        estado: venta.Estado,
+        metodoPago: venta.MetodoPago,
+        vendedorId,
+        vendedorNombre: nombre || (vendedorId ? `Vendedor ${vendedorId.slice(0, 8)}` : 'No registrado'),
+        aprobadoPorId: venta.AprobadoPorId,
+        pasajeros: (boletosPorVenta.get(venta.Id) ?? []).map((boleto) => ({
+          boletoId: boleto.Id,
+          asientoId: boleto.AsientoId,
+          cedula: boleto.CedulaPasajero ?? '',
+          nombres: boleto.NombresPasajero ?? '',
+          apellidos: boleto.ApellidosPasajero ?? '',
+          codigoQr: boleto.CodigoQr,
+          codigoBarras: boleto.CodigoBarras,
+          estado: boleto.Estado,
+        })),
+      };
+    });
   }
 
   async aprobarVenta(
