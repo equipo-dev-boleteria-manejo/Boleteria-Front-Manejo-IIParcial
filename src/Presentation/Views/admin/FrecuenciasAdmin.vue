@@ -32,7 +32,7 @@
 
         <RefreshButton :loading="loading" @click="recargar" />
 
-        <CreateButton label="Registrar frecuencia" @click="abrirModal" />
+        <CreateButton label="Registrar frecuencia" :class="vista.boton" @click="abrirModal" />
       </div>
     </div>
 
@@ -48,7 +48,7 @@
         <h3 class="mt-4 text-base font-bold text-slate-800">No pudimos cargar las frecuencias</h3>
         <p class="mx-auto mt-1 max-w-md text-xs leading-relaxed text-slate-500">{{ errorCarga }}</p>
         <div class="mt-4 flex justify-center">
-          <ButtonBase :loading="loading" @click="recargar">Reintentar</ButtonBase>
+          <ButtonBase :loading="loading" :class="vista.boton" @click="recargar">Reintentar</ButtonBase>
         </div>
       </div>
     </CardBase>
@@ -72,18 +72,19 @@
         <ButtonBase v-if="hayFrecuencias" variant="outline" size="sm" @click="reiniciarFiltros">
           Restablecer Filtros
         </ButtonBase>
-        <ButtonBase v-else @click="abrirModal">Registrar primera frecuencia</ButtonBase>
+        <ButtonBase v-else :class="vista.boton" @click="abrirModal">Registrar primera frecuencia</ButtonBase>
       </template>
 
       <tr
         v-for="fila in frecuenciasPaginadas"
         :key="fila.id"
-        class="transition-colors hover:bg-blue-50/50"
+        class="transition-colors hover:bg-slate-50"
       >
         <td class="px-6 py-3">
           <div class="flex items-center gap-3">
             <div
-              class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-base ring-1 ring-blue-100"
+              class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-base ring-1"
+              :class="[vista.fondo, vista.borde]"
               aria-hidden="true"
             >
               ⏱️
@@ -96,7 +97,12 @@
         </td>
         <td class="px-6 py-3">
           <p class="text-sm font-bold leading-tight text-slate-900">{{ fila.ruta }}</p>
-          <p class="text-xs text-slate-400">{{ fila.tipo }}</p>
+          <span
+            class="mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wider"
+            :class="fila.tipo === 'Directo' ? 'bg-blue-50 text-blue-700' : 'bg-violet-50 text-violet-700'"
+          >
+            {{ fila.tipo === 'Directo' ? 'Directa' : 'Con paradas' }}
+          </span>
         </td>
         <td class="px-6 py-3">
           <span
@@ -152,7 +158,7 @@
               <template #icon>
                 <svg
                   class="h-3.5 w-3.5"
-                  :class="fila.faltanParadas ? 'text-amber-600' : 'text-blue-600'"
+                  :class="fila.faltanParadas ? 'text-amber-600' : vista.acentoTexto"
                   fill="none"
                   stroke="currentColor"
                   stroke-width="2"
@@ -240,7 +246,8 @@
       >
         <div class="flex items-center gap-3">
           <div
-            class="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-lg text-white shadow-sm shadow-blue-200"
+            class="flex h-10 w-10 items-center justify-center rounded-xl text-lg shadow-sm"
+            :class="vista.boton"
             aria-hidden="true"
           >
             ⏱️
@@ -258,10 +265,19 @@
         </span>
       </div>
 
+      <p
+        v-if="filaSeleccionada && !filaSeleccionada.activa && filaSeleccionada.tipo !== 'Directo'"
+        role="status"
+        class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800"
+      >
+        Frecuencia inactiva: se activará automáticamente cuando las paradas queden configuradas en orden.
+      </p>
+
       <ListaParadasIntermedias
         :paradas="paradasSeleccionadas"
         :extremos="extremosSeleccionados"
         :orden-sugerido="ordenSugeridoParada"
+        :minutos-sugeridos="minutosSugeridosParada"
         :loading="loading"
         :error="errorParadas"
         @agregar="agregarParada"
@@ -293,6 +309,7 @@ import SelectFilter from '../../Components/SelectFilter.vue'
 import PageSizeFilter from '../../Components/PageSizeFilter.vue'
 import PaginationControls from '../../Components/PaginationControls.vue'
 import TableBase from '../../Components/TableBase.vue'
+import { useVistaTema } from '../../Composables/useVistaTema'
 import { useFeedback } from '../../Composables/useFeedback'
 import { usePagination } from '../../Composables/usePagination'
 import { useFrecuencias, type FilaFrecuencia } from '../../Composables/useFrecuencias'
@@ -316,6 +333,7 @@ const {
   filaSeleccionada,
   paradasSeleccionadas,
   ordenSugeridoParada,
+  minutosSugeridosParada,
   siguienteCodigo,
   resumen,
   busqueda,
@@ -351,6 +369,7 @@ const {
   setPage,
 } = usePagination(filasFiltradas, { initialPageSize: 10 })
 
+const vista = useVistaTema()
 const authStore = useAuthStore()
 const { showSuccess, showError, showInfo, showWarning, confirm } = useFeedback()
 
@@ -501,8 +520,11 @@ async function registrar(dto: CrearFrecuenciaDto) {
     const identificador = dto.identificadorFrecuencia.trim()
     modalAbierto.value = false
     showSuccess(`Frecuencia ${identificador} registrada correctamente.`)
-    if (resultado.frecuencia?.estaIncompleta()) {
-      showWarning(`La frecuencia ${identificador} quedó inactiva: agrégale al menos una parada para activarla.`)
+    // E4: toda frecuencia con paradas nace inactiva; se activa sola al configurarlas en orden.
+    if (resultado.frecuencia && !resultado.frecuencia.activa && !dto.esDirecto) {
+      showWarning(
+        `La frecuencia ${identificador} quedó inactiva: se activará automáticamente cuando configures sus paradas en orden.`,
+      )
     }
   } else {
     showError(error.value ?? 'No se pudo registrar la frecuencia.')
@@ -555,9 +577,17 @@ async function agregarParada(dto: ParadaIntermediaDto) {
   if (!filaSeleccionada.value) return
   errorParadas.value = null
   const frecuenciaId = filaSeleccionada.value.id
-  const agregada = await ignorandoError(() => agregarParadaAFrecuencia(frecuenciaId, dto))
-  if (agregada) {
-    showSuccess('Parada agregada a la frecuencia.')
+  const estabaInactiva = filaSeleccionada.value.activa === false
+  const resultado: { frecuencia?: Frecuencia } = {}
+  const guardada = await ignorandoError(async () => {
+    resultado.frecuencia = await agregarParadaAFrecuencia(frecuenciaId, dto)
+  })
+  if (guardada) {
+    showSuccess(
+      estabaInactiva && resultado.frecuencia?.activa
+        ? 'Parada agregada a la frecuencia. Se activó automáticamente al quedar las paradas en orden.'
+        : 'Parada agregada a la frecuencia.',
+    )
   } else {
     errorParadas.value = error.value
     showError(error.value ?? 'No se pudo agregar la parada.')

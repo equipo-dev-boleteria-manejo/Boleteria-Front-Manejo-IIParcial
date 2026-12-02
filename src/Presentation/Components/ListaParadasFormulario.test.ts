@@ -25,21 +25,35 @@ function montar(props: Record<string, unknown> = {}) {
 const formulario = (wrapper: ReturnType<typeof montar>) => wrapper.find('form[aria-label="Agregar parada intermedia"]')
 
 describe('ListaParadasIntermedias - agregar parada con validación', () => {
-  it('arranca sin errores y con el orden sugerido', () => {
+  it('arranca sin errores, con el orden sugerido y los minutos sugeridos ya cargados', () => {
     const wrapper = montar()
 
     expect((wrapper.find('#parada-orden').element as HTMLInputElement).value).toBe('2')
+    expect((wrapper.find('#parada-minutos').element as HTMLInputElement).value).toBe('60')
+    expect(wrapper.text()).toContain('Sugerencia automática: 60 min · puedes editarla.')
     expect(wrapper.text()).not.toContain('es obligatoria')
   })
 
-  it('formulario vacío: al agregar muestra los obligatorios y no emite', async () => {
+  it('formulario sin ciudad: al agregar marca la ciudad y no emite, sin exigir los minutos sugeridos', async () => {
     const wrapper = montar()
 
     await formulario(wrapper).trigger('submit')
 
     expect(wrapper.emitted('agregar')).toBeUndefined()
     expect(wrapper.text()).toContain('La ciudad de la parada es obligatoria')
-    expect(wrapper.text()).toContain('Los minutos desde el origen son obligatorios')
+    expect(wrapper.text()).not.toContain('Los minutos desde el origen son obligatorios')
+    expect((wrapper.find('#parada-minutos').element as HTMLInputElement).value).toBe('60')
+  })
+
+  it('usa los minutos sugeridos por prop y permite editarlos', async () => {
+    const wrapper = montar({ minutosSugeridos: 240 })
+
+    expect((wrapper.find('#parada-minutos').element as HTMLInputElement).value).toBe('240')
+
+    await wrapper.find('#parada-minutos').setValue('90')
+    await wrapper.setProps({ minutosSugeridos: 300 })
+
+    expect((wrapper.find('#parada-minutos').element as HTMLInputElement).value).toBe('90')
   })
 
   it('rechaza como parada el origen o el destino de la frecuencia', async () => {

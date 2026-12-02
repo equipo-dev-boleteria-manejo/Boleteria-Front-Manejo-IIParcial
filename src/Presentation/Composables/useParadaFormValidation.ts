@@ -28,12 +28,14 @@ export interface OpcionesFormularioParada {
   extremos?: () => readonly string[];
   ordenesExistentes?: () => readonly number[];
   ordenSugerido?: () => number;
+  minutosSugeridos?: () => number;
 }
 
 export function useParadaFormValidation(opciones: OpcionesFormularioParada = {}) {
   const extremos = opciones.extremos ?? (() => []);
   const ordenesExistentes = opciones.ordenesExistentes ?? (() => []);
   const ordenSugerido = opciones.ordenSugerido ?? (() => 1);
+  const minutosSugeridos = opciones.minutosSugeridos ?? (() => 60);
 
   /** Parada que se está editando; null cuando el formulario agrega una nueva. */
   const editandoId = ref<number | null>(null);
@@ -41,11 +43,13 @@ export function useParadaFormValidation(opciones: OpcionesFormularioParada = {})
   const estaEditando = computed(() => editandoId.value !== null);
   /** Huella de la parada precargada para detectar si se modificó algo. */
   const huellaOriginal = ref<string | null>(null);
+  /** Último valor sugerido: permite respetar lo que el usuario escribió a mano. */
+  const ultimaSugerencia = ref(String(minutosSugeridos()));
 
   const formularioInicial = (): FormularioParada => ({
     ciudad: '',
     orden: String(ordenSugerido()),
-    minutosDesdeOrigen: '',
+    minutosDesdeOrigen: ultimaSugerencia.value,
     costoProporcional: '',
     permiteVenta: true,
   });
@@ -69,6 +73,7 @@ export function useParadaFormValidation(opciones: OpcionesFormularioParada = {})
     editandoId.value = null;
     ordenOriginal.value = null;
     huellaOriginal.value = null;
+    ultimaSugerencia.value = String(minutosSugeridos());
     reiniciar(() => Object.assign(formulario, formularioInicial()));
   }
 
@@ -99,6 +104,18 @@ export function useParadaFormValidation(opciones: OpcionesFormularioParada = {})
     });
   }
 
+  /** Rellena los minutos automáticamente sin borrar un valor escrito por el usuario. */
+  function sugerirMinutos(minutos: number): void {
+    if (estaEditando.value) return;
+    sinMarcar(() => {
+      const sugerencia = String(minutos);
+      if (!formulario.minutosDesdeOrigen || formulario.minutosDesdeOrigen === ultimaSugerencia.value) {
+        formulario.minutosDesdeOrigen = sugerencia;
+      }
+      ultimaSugerencia.value = sugerencia;
+    });
+  }
+
   function aDto(): ParadaIntermediaDto {
     return {
       ciudad: formulario.ciudad.trim(),
@@ -123,6 +140,7 @@ export function useParadaFormValidation(opciones: OpcionesFormularioParada = {})
     limpiar,
     cargar,
     sugerirOrden,
+    sugerirMinutos,
     aDto,
   };
 }

@@ -43,6 +43,12 @@ interface FrecuenciaRow {
   ResolucionAnt: string | null;
   IdentificadorFrecuencia: string;
   DiasOperacion: DiaOperacion[];
+  GrupoId?: number | null;
+  ProvinciaOrigen?: string | null;
+  CantonOrigen?: string | null;
+  ProvinciaDestino?: string | null;
+  CantonDestino?: string | null;
+  TarifaBase?: number | string | null;
   Activa: boolean;
   CreatedAt: string | null;
   ParadasIntermedias?: ParadaRow[];
@@ -200,6 +206,12 @@ export class SupabaseFrecuenciaRepository implements IFrecuenciaRepository {
     actualizada.id = id;
     actualizada.codigoAnt = cambios.codigoAnt ?? actual.codigoAnt;
     actualizada.resolucionAnt = cambios.resolucionAnt ?? actual.resolucionAnt;
+    actualizada.grupoId = cambios.grupoId ?? actual.grupoId ?? null;
+    actualizada.provinciaOrigen = cambios.provinciaOrigen ?? actual.provinciaOrigen;
+    actualizada.cantonOrigen = cambios.cantonOrigen ?? actual.cantonOrigen;
+    actualizada.provinciaDestino = cambios.provinciaDestino ?? actual.provinciaDestino;
+    actualizada.cantonDestino = cambios.cantonDestino ?? actual.cantonDestino;
+    actualizada.tarifaBase = cambios.tarifaBase ?? actual.tarifaBase;
     actualizada.establecerParadas([...actual.paradas]);
 
     if (!actualizada.esValida()) {
@@ -343,6 +355,12 @@ export class SupabaseFrecuenciaRepository implements IFrecuenciaRepository {
     frecuencia.id = fila.Id;
     frecuencia.codigoAnt = fila.CodigoAnt ?? undefined;
     frecuencia.resolucionAnt = fila.ResolucionAnt ?? undefined;
+    frecuencia.grupoId = fila.GrupoId ?? null;
+    frecuencia.provinciaOrigen = fila.ProvinciaOrigen ?? undefined;
+    frecuencia.cantonOrigen = fila.CantonOrigen ?? undefined;
+    frecuencia.provinciaDestino = fila.ProvinciaDestino ?? undefined;
+    frecuencia.cantonDestino = fila.CantonDestino ?? undefined;
+    frecuencia.tarifaBase = fila.TarifaBase == null ? undefined : Number(fila.TarifaBase);
     frecuencia.createdAt = fila.CreatedAt ? new Date(fila.CreatedAt) : undefined;
     frecuencia.establecerParadas(
       (fila.ParadasIntermedias ?? [])
@@ -363,6 +381,12 @@ export class SupabaseFrecuenciaRepository implements IFrecuenciaRepository {
       ResolucionAnt: frecuencia.resolucionAnt ?? null,
       IdentificadorFrecuencia: frecuencia.identificadorFrecuencia.trim(),
       DiasOperacion: frecuencia.diasOperacion,
+      GrupoId: frecuencia.grupoId ?? null,
+      ProvinciaOrigen: frecuencia.provinciaOrigen ?? null,
+      CantonOrigen: frecuencia.cantonOrigen ?? null,
+      ProvinciaDestino: frecuencia.provinciaDestino ?? null,
+      CantonDestino: frecuencia.cantonDestino ?? null,
+      TarifaBase: frecuencia.tarifaBase ?? 0,
       Activa: frecuencia.activa,
     };
   }

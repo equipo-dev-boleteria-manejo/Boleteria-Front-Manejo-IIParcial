@@ -32,6 +32,7 @@
         :minlength="minlength"
         :inputmode="inputmode"
         :pattern="pattern"
+        :list="list"
         class="w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-offset-1 disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed"
         :class="[
           error
@@ -84,6 +85,8 @@ interface Props {
   minlength?: string | number
   inputmode?: 'none' | 'text' | 'tel' | 'url' | 'email' | 'numeric' | 'decimal' | 'search'
   pattern?: string
+  /** Id de un <datalist> para sugerencias estilo ComboBox. */
+  list?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -98,6 +101,7 @@ const props = withDefaults(defineProps<Props>(), {
   required: false,
   autocomplete: 'off',
   containerClass: '',
+  list: undefined,
 })
 
 const emit = defineEmits<{

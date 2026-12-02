@@ -30,6 +30,7 @@ import {
   aFilaParada,
   filtrarFilas,
   mensajeLegible,
+  minutosSugeridosParada as calcularMinutosSugeridosParada,
   resumirFrecuencias,
   siguienteCodigoFrecuencia,
   siguienteOrdenParada,
@@ -65,6 +66,7 @@ export function useFrecuencias(
       : [],
   );
   const ordenSugeridoParada = computed(() => siguienteOrdenParada(frecuenciaSeleccionada.value));
+  const minutosSugeridosParada = computed(() => calcularMinutosSugeridosParada(paradasSeleccionadas.value));
 
   // Cifras para las tarjetas de métricas y filtros de la barra de búsqueda.
   const resumen = computed<ResumenFrecuencias>(() => resumirFrecuencias(frecuencias.value));
@@ -175,6 +177,7 @@ export function useFrecuencias(
    * - Si pasa a directa, se eliminan sus paradas (una directa no las lleva). Primero se guarda el cambio y
    *   después se eliminan las paradas: si el guardado falla, la frecuencia conserva sus paradas intactas.
    * - Si queda incompleta (con paradas, pero sin ninguna) y estaba activa, se desactiva.
+   * - Si ya tiene paradas configuradas en orden y estaba inactiva (o pasó a directa), se activa.
    */
   async function guardarFrecuencia(id: number, cambios: ActualizarFrecuenciaDto): Promise<Frecuencia> {
     return ejecutar(async () => {
@@ -186,10 +189,36 @@ export function useFrecuencias(
           if (parada.id !== undefined) await gestionarUseCase.eliminarParada(parada.id);
         }
         guardada = await gestionarUseCase.obtenerPorId(id);
+      } else if (cambios.paradas !== undefined && cambios.esDirecto !== true) {
+        // El repositorio no reemplaza la lista de paradas en `actualizar`, así que
+        // sincronizamos las diferencias para guardar `paradas` desde el modal.
+        const actuales = guardada.paradas;
+        for (const parada of actuales) {
+          const seMantiene = cambios.paradas.some(
+            (dato) => dato.ciudad === parada.ciudad && dato.orden === parada.orden,
+          );
+          if (!seMantiene && parada.id !== undefined) {
+            await gestionarUseCase.eliminarParada(parada.id);
+          }
+        }
+        for (const dato of cambios.paradas) {
+          const existe = actuales.some(
+            (parada) => parada.ciudad === dato.ciudad && parada.orden === dato.orden,
+          );
+          if (!existe) await gestionarUseCase.agregarParada(id, dato);
+        }
+        guardada = await gestionarUseCase.obtenerPorId(id);
       }
 
-      if (guardada.estaIncompleta() && guardada.activa) {
+      if (!guardada.puedeOperar() && guardada.activa) {
         await gestionarUseCase.desactivar(id);
+        guardada = await gestionarUseCase.obtenerPorId(id);
+      } else if (
+        guardada.puedeOperar() &&
+        !guardada.activa &&
+        (!guardada.esDirecto || cambios.esDirecto === true)
+      ) {
+        await gestionarUseCase.activar(id);
         guardada = await gestionarUseCase.obtenerPorId(id);
       }
       reemplazar(guardada);
@@ -215,7 +244,14 @@ export function useFrecuencias(
   async function agregarParadaAFrecuencia(frecuenciaId: number, dto: ParadaIntermediaDto): Promise<Frecuencia> {
     return ejecutar(async () => {
       await gestionarUseCase.agregarParada(frecuenciaId, dto);
-      return recargar(frecuenciaId);
+      let actualizada = await recargar(frecuenciaId);
+      // E4: el caso de uso ya activa al persistir; esta comprobación cubre además
+      // el estado que llega del repositorio (por ejemplo, tras una recarga externa).
+      if (!actualizada.esDirecto && !actualizada.activa && actualizada.puedeOperar()) {
+        await gestionarUseCase.activar(frecuenciaId);
+        actualizada = await recargar(frecuenciaId);
+      }
+      return actualizada;
     }, 'Error al agregar la parada');
   }
 
@@ -241,7 +277,7 @@ export function useFrecuencias(
       if (frecuenciaId !== undefined) {
         const restante = await recargar(frecuenciaId);
         // Al quedarse sin paradas, una frecuencia con paradas deja de operar hasta completarse.
-        if (restante.estaIncompleta() && restante.activa) {
+        if (!restante.puedeOperar() && restante.activa) {
           await gestionarUseCase.desactivar(frecuenciaId);
           await recargar(frecuenciaId);
         }
@@ -271,6 +307,7 @@ export function useFrecuencias(
     filaSeleccionada,
     paradasSeleccionadas,
     ordenSugeridoParada,
+    minutosSugeridosParada,
     siguienteCodigo,
     resumen,
     busqueda,

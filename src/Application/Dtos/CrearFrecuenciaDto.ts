@@ -23,12 +23,33 @@ export interface CrearFrecuenciaDto {
   codigoAnt?: string;
   resolucionAnt?: string;
   paradas?: ParadaIntermediaDto[];
+  /** Grupo operativo único al que pertenece la frecuencia. */
+  grupoId?: number | null;
+  provinciaOrigen?: string;
+  cantonOrigen?: string;
+  provinciaDestino?: string;
+  cantonDestino?: string;
+  /** Tarifa del asiento Normal; los recargos se calculan sobre este valor. */
+  tarifaBase?: number;
 }
 
 /** Campos que se pueden modificar. La cooperativa y el identificador son inmutables. */
 export type ActualizarFrecuenciaDto = Partial<
   Pick<
     CrearFrecuenciaDto,
-    'ciudadOrigen' | 'ciudadDestino' | 'horaSalida' | 'esDirecto' | 'diasOperacion' | 'codigoAnt' | 'resolucionAnt'
+    | 'ciudadOrigen'
+    | 'ciudadDestino'
+    | 'horaSalida'
+    | 'esDirecto'
+    | 'diasOperacion'
+    | 'codigoAnt'
+    | 'resolucionAnt'
+    | 'paradas'
+    | 'grupoId'
+    | 'provinciaOrigen'
+    | 'cantonOrigen'
+    | 'provinciaDestino'
+    | 'cantonDestino'
+    | 'tarifaBase'
   >
 >;

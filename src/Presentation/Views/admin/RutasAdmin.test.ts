@@ -182,15 +182,16 @@ describe('RutasAdmin', () => {
       expect(texto(wrapper)).not.toContain('Mostrando página');
     });
 
-    it('cada estado ofrece solo las acciones que le corresponden', async () => {
+    it('cada estado ofrece solo las acciones que le corresponden, sin Iniciar para el administrador', async () => {
       configurar({ rutas: [crearRuta(7), crearRuta(8, EstadoRuta.EN_CURSO)] });
       const wrapper = await montar();
 
-      expect(wrapper.find('[aria-label="Iniciar el viaje de la ruta 7"]').exists()).toBe(true);
+      expect(wrapper.find('[aria-label="Iniciar el viaje de la ruta 7"]').exists()).toBe(false);
       expect(wrapper.find('[aria-label="Cancelar el viaje de la ruta 7"]').exists()).toBe(true);
       expect(wrapper.find('[aria-label="Finalizar el viaje de la ruta 8"]').exists()).toBe(true);
       expect(wrapper.find('[aria-label="Iniciar el viaje de la ruta 8"]').exists()).toBe(false);
       expect(wrapper.find('[aria-label="Cancelar el viaje de la ruta 8"]').exists()).toBe(false);
+      expect(texto(wrapper)).not.toContain('Iniciar viaje');
     });
   });
 
@@ -250,30 +251,28 @@ describe('RutasAdmin', () => {
   });
 
   describe('acciones con confirmación y feedback', () => {
-    it('iniciar viaje: pide confirmación y, si se acepta, lo inicia con toast de éxito', async () => {
+    it('el administrador no inicia viajes: esa acción pertenece al chofer', async () => {
       configurar({ rutas: [crearRuta(7)] });
       mocks.feedback.confirm.mockResolvedValue(true);
       const wrapper = await montar();
 
-      await wrapper.find('[aria-label="Iniciar el viaje de la ruta 7"]').trigger('click');
-      await flushPromises();
-
-      expect(mocks.feedback.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Iniciar viaje' }));
-      expect(mocks.rutas.iniciarViaje).toHaveBeenCalledWith(7);
-      expect(mocks.feedback.showSuccess).toHaveBeenCalledWith('La unidad salió y la ruta quedó En curso.');
+      expect(wrapper.find('[aria-label="Iniciar el viaje de la ruta 7"]').exists()).toBe(false);
+      expect(mocks.rutas.iniciarViaje).not.toHaveBeenCalled();
+      expect(mocks.feedback.confirm).not.toHaveBeenCalledWith(expect.objectContaining({ title: 'Iniciar viaje' }));
     });
 
     it('si se cancela la confirmación no se ejecuta nada', async () => {
-      configurar({ rutas: [crearRuta(7)] });
+      configurar({ rutas: [crearRuta(7), crearRuta(8, EstadoRuta.EN_CURSO)] });
       mocks.feedback.confirm.mockResolvedValue(false);
       const wrapper = await montar();
 
-      await wrapper.find('[aria-label="Iniciar el viaje de la ruta 7"]').trigger('click');
       await wrapper.find('[aria-label="Cancelar el viaje de la ruta 7"]').trigger('click');
+      await wrapper.find('[aria-label="Finalizar el viaje de la ruta 8"]').trigger('click');
       await flushPromises();
 
       expect(mocks.rutas.iniciarViaje).not.toHaveBeenCalled();
       expect(mocks.rutas.cancelarViaje).not.toHaveBeenCalled();
+      expect(mocks.rutas.finalizarViaje).not.toHaveBeenCalled();
       expect(mocks.feedback.showSuccess).not.toHaveBeenCalled();
     });
 
@@ -303,14 +302,14 @@ describe('RutasAdmin', () => {
 
     it('si una acción falla muestra un toast de error y no el de éxito', async () => {
       configurar({ rutas: [crearRuta(7)] });
-      (mocks.rutas.iniciarViaje as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('boom'));
+      (mocks.rutas.cancelarViaje as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('boom'));
       mocks.feedback.confirm.mockResolvedValue(true);
       const wrapper = await montar();
 
-      await wrapper.find('[aria-label="Iniciar el viaje de la ruta 7"]').trigger('click');
+      await wrapper.find('[aria-label="Cancelar el viaje de la ruta 7"]').trigger('click');
       await flushPromises();
 
-      expect(mocks.feedback.showError).toHaveBeenCalledWith('No se pudo iniciar el viaje.');
+      expect(mocks.feedback.showError).toHaveBeenCalledWith('No se pudo cancelar el viaje.');
       expect(mocks.feedback.showSuccess).not.toHaveBeenCalled();
     });
 
@@ -430,13 +429,12 @@ describe('RutasAdmin', () => {
       mocks.feedback.confirm.mockResolvedValue(false);
       const wrapper = await montar();
 
-      await wrapper.find('[aria-label="Iniciar el viaje de la ruta 7"]').trigger('click');
       await wrapper.find('[aria-label="Cancelar el viaje de la ruta 7"]').trigger('click');
       await wrapper.find('[aria-label="Finalizar el viaje de la ruta 8"]').trigger('click');
       await flushPromises();
 
       const mensajes = mocks.feedback.confirm.mock.calls.map(([opciones]) => opciones.message as string);
-      expect(mensajes).toHaveLength(3);
+      expect(mensajes).toHaveLength(2);
       for (const mensaje of mensajes) {
         expect(mensaje).toContain('Bus #25 (PBA-1234)');
         expect(mensaje).not.toContain('#10');
@@ -451,25 +449,23 @@ describe('RutasAdmin', () => {
       return ruta;
     };
 
-    it('"Iniciar viaje" queda bloqueado para una ruta de otra fecha y explica por qué', async () => {
+    it('una ruta futura ya no ofrece Iniciar en administración, pero sí Cancelar', async () => {
       configurar({ rutas: [rutaFutura()] });
       const wrapper = await montar();
 
-      const iniciar = wrapper.find('[aria-label="Iniciar el viaje de la ruta 9"]');
-      expect(iniciar.attributes('disabled')).toBeDefined();
-      expect(iniciar.attributes('title')).toBe('Solo se puede iniciar el día del viaje (2999-01-01).');
-      // Cancelar sigue disponible.
+      expect(wrapper.find('[aria-label="Iniciar el viaje de la ruta 9"]').exists()).toBe(false);
       expect(wrapper.find('[aria-label="Cancelar el viaje de la ruta 9"]').attributes('disabled')).toBeUndefined();
     });
 
-    it('una ruta de hoy se puede iniciar', async () => {
+    it('ni siquiera una ruta de hoy puede iniciarse desde la administración', async () => {
       const hoy = new Date();
       const ruta = crearRuta(5);
       ruta.fecha = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
       configurar({ rutas: [ruta] });
       const wrapper = await montar();
 
-      expect(wrapper.find('[aria-label="Iniciar el viaje de la ruta 5"]').attributes('disabled')).toBeUndefined();
+      expect(wrapper.find('[aria-label="Iniciar el viaje de la ruta 5"]').exists()).toBe(false);
+      expect(wrapper.find('[aria-label="Cancelar el viaje de la ruta 5"]').exists()).toBe(true);
     });
   });
 });

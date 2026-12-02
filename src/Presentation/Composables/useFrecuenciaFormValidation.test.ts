@@ -7,6 +7,7 @@ const llenarValido = (f: ReturnType<typeof useFrecuenciaFormValidation>['formula
   f.ciudadDestino = 'Cuenca';
   f.horaSalida = '08:30';
   f.identificadorFrecuencia = 'FR-001';
+  f.resolucionAnt = 'RES-001';
 };
 
 describe('useFrecuenciaFormValidation', () => {
@@ -26,6 +27,7 @@ describe('useFrecuenciaFormValidation', () => {
     expect(erroresVisibles.value.ciudadDestino).toBe('La ciudad de destino es obligatoria');
     expect(erroresVisibles.value.horaSalida).toBe('La hora de salida es obligatoria');
     expect(erroresVisibles.value.identificadorFrecuencia).toBe('El identificador es obligatorio');
+    expect(erroresVisibles.value.resolucionAnt).toBe('La resolución / ANT es obligatoria');
     expect(erroresVisibles.value.diasOperacion).toBe('');
   });
 
@@ -83,6 +85,7 @@ describe('useFrecuenciaFormValidation', () => {
     llenarValido(formulario);
     formulario.ciudadOrigen = '  Quito ';
     formulario.codigoAnt = ' ANT-1 ';
+    formulario.resolucionAnt = ' RES-2024-001 ';
 
     expect(validarTodo()).toBe(true);
     expect(aDto(7)).toMatchObject({
@@ -92,10 +95,19 @@ describe('useFrecuenciaFormValidation', () => {
       horaSalida: '08:30',
       identificadorFrecuencia: 'FR-001',
       codigoAnt: 'ANT-1',
-      resolucionAnt: '',
+      resolucionAnt: 'RES-2024-001',
       esDirecto: true,
     });
     expect(aDto(7).diasOperacion).toHaveLength(7);
+  });
+
+  it('la resolución / ANT es obligatoria y bloquea el guardado', () => {
+    const { formulario, validarTodo, erroresVisibles } = useFrecuenciaFormValidation();
+    llenarValido(formulario);
+    formulario.resolucionAnt = '   ';
+
+    expect(validarTodo()).toBe(false);
+    expect(erroresVisibles.value.resolucionAnt).toBe('La resolución / ANT es obligatoria');
   });
 
   it('iniciar() con datos precarga el formulario sin mostrar errores ni marcar campos', () => {
@@ -108,17 +120,21 @@ describe('useFrecuenciaFormValidation', () => {
       horaSalida: '08:30',
       identificadorFrecuencia: 'FR-001',
       codigoAnt: 'ANT-0145',
+      resolucionAnt: 'RES-001',
       esDirecto: false,
       diasOperacion: ['Lunes', 'Viernes'],
+      totalParadas: 1,
+      paradas: [{ ciudad: 'Latacunga', orden: 1, minutosDesdeOrigen: 120 }],
     });
 
     expect(formulario).toMatchObject({
       cooperativaId: '1',
       ciudadOrigen: 'Quito',
       codigoAnt: 'ANT-0145',
-      resolucionAnt: '',
+      resolucionAnt: 'RES-001',
       esDirecto: false,
       diasOperacion: ['Lunes', 'Viernes'],
+      paradas: [{ ciudad: 'Latacunga', orden: 1, minutosDesdeOrigen: 120 }],
     });
     expect(esValido.value).toBe(true);
     expect(intentoEnvio.value).toBe(false);
@@ -145,6 +161,7 @@ describe('useFrecuenciaFormValidation', () => {
       ciudadOrigen: 'Quito',
       ciudadDestino: 'Cuenca',
       horaSalida: '08:30',
+      resolucionAnt: 'RES-001',
       esDirecto: false,
       totalParadas: 2,
     });

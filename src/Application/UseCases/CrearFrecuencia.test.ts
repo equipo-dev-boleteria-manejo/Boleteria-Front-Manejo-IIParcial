@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CrearFrecuenciaUseCase } from './CrearFrecuencia';
 import type { CrearFrecuenciaDto } from '../Dtos/CrearFrecuenciaDto';
 import type { IFrecuenciaRepository } from '../../Domain/Repositories/IFrecuenciaRepository';
-import type { Frecuencia } from '../../Domain/Entities/Frecuencia';
+import { Frecuencia } from '../../Domain/Entities/Frecuencia';
 import {
   FrecuenciaInvalidaException,
   IdentificadorFrecuenciaDuplicadoException,
@@ -108,19 +108,56 @@ describe('CrearFrecuenciaUseCase', () => {
     expect(creada.activa).toBe(false);
   });
 
-  it('una frecuencia con paradas que ya trae al menos una nace activa', async () => {
+  it('una frecuencia con paradas nace inactiva incluso si el DTO ya trae paradas', async () => {
     const creada = await useCase.execute({
       ...dto,
       esDirecto: false,
       paradas: [{ ciudad: 'Latacunga', orden: 1, minutosDesdeOrigen: 120 }],
     });
 
-    expect(creada.activa).toBe(true);
+    expect(creada.activa).toBe(false);
+    expect(creada.paradasConfiguradasEnOrden()).toBe(true);
+    expect(creada.puedeOperar()).toBe(true);
   });
 
   it('una frecuencia directa sin paradas nace activa', async () => {
     const creada = await useCase.execute({ ...dto, esDirecto: true, paradas: [] });
 
     expect(creada.activa).toBe(true);
+    expect(creada.puedeOperar()).toBe(true);
+  });
+
+  describe('D7: una frecuencia por ruta y día', () => {
+    const existente = () => {
+      const frecuencia = new Frecuencia(1, 'Quito', 'Cuenca', '06:00', 'FR-010', true, ['Lunes', 'Martes']);
+      return frecuencia;
+    };
+
+    it('rechaza una segunda frecuencia de la misma ruta en un día compartido', async () => {
+      vi.mocked(repo.obtenerPorCooperativa).mockResolvedValue([existente()]);
+
+      await expect(
+        useCase.execute({ ...dto, identificadorFrecuencia: 'FR-002', diasOperacion: ['Martes', 'Viernes'] }),
+      ).rejects.toThrow(FrecuenciaInvalidaException);
+      expect(repo.crear).not.toHaveBeenCalled();
+    });
+
+    it('permite la misma ruta cuando no hay días compartidos y permite editar la propia frecuencia', async () => {
+      vi.mocked(repo.obtenerPorCooperativa).mockResolvedValue([existente()]);
+
+      const creada = await useCase.execute({
+        ...dto,
+        identificadorFrecuencia: 'FR-002',
+        diasOperacion: ['Sabado'],
+      });
+      expect(creada.identificadorFrecuencia).toBe('FR-002');
+
+      const misma = await useCase.execute({
+        ...dto,
+        identificadorFrecuencia: 'FR-010',
+        diasOperacion: ['Lunes'],
+      });
+      expect(misma.identificadorFrecuencia).toBe('FR-010');
+    });
   });
 });
