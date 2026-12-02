@@ -31,13 +31,46 @@ import {
   desactivarUsuarioUseCase as defaultDesactivarUsuario,
 } from '../../Application/UseCases/DesactivarUsuario';
 
+export interface ProteccionUsuarios {
+  emailSesion?: string
+  esSuper?: boolean
+}
+
+const MENSAJE_ADMIN_COOP_INTOCABLE =
+  'El usuario administrador de la cooperativa es intocable desde esta sesión. Solo el Superadministrador puede editarlo o darlo de baja.'
+
 export function useUsuarios(
   getUsuariosService: GetUsuarios = defaultGetUsuarios,
   crearUsuarioService: CrearUsuario = defaultCrearUsuario,
   actualizarUsuarioService: ActualizarUsuario = defaultActualizarUsuario,
   desactivarUsuarioService: DesactivarUsuario = defaultDesactivarUsuario,
+  ocultarSuperAdmin = false,
+  proteccion: ProteccionUsuarios = {},
 ) {
   const usuarios = ref<Usuario[]>([]);
+
+  // El superadmin es global: un administrador de cooperativa no debe verlo en
+  // la tabla ni en los KPIs. `usuarios` se conserva completo para validar
+  // duplicados y proteger al superadmin de bajas/edadición.
+  const usuariosVisibles = computed(() =>
+    ocultarSuperAdmin
+      ? usuarios.value.filter((usuario) => !esSuperAdmin(usuario.email))
+      : usuarios.value,
+  );
+
+  /**
+   * El superadmin es intocable siempre. Además, el administrador de cooperativa
+   * no puede editarse ni darse de baja a sí mismo (ni a otro admin): solo el
+   * superadmin puede gestionar ese perfil.
+   */
+  function esIntocable(usuario: Usuario): boolean {
+    if (esSuperAdmin(usuario.email) || esSuperAdmin(usuario.cedula?.valor)) return true;
+    if (proteccion.esSuper ?? true) return false;
+    const emailSesion = proteccion.emailSesion?.trim().toLowerCase();
+    if (emailSesion && usuario.email?.trim().toLowerCase() === emailSesion) return true;
+    return usuario.rol === RolUsuario.ADMIN;
+  }
+
   const choferesActivos = computed(() =>
     usuarios.value.filter(
       (usuario): usuario is Usuario & { id: string } =>
@@ -55,7 +88,7 @@ export function useUsuarios(
   const registrosPorPagina = ref<number>(10);
 
   const usuariosFiltrados = computed(() => {
-    return usuarios.value.filter((u) => {
+    return usuariosVisibles.value.filter((u) => {
       // Filtro por Rol (robusto contra valores del enum o texto parcial)
       if (filtroRol.value !== 'Todos') {
         const rolNormalizado = (u.rol || '').toLowerCase().trim();
@@ -141,9 +174,16 @@ export function useUsuarios(
   }
 
   async function actualizar(dto: ActualizarUsuarioDto): Promise<Usuario> {
-    loading.value = true;
     limpiarMensajes();
+    const objetivo = usuarios.value.find((u) => u.id === dto.id);
+    if (objetivo && esIntocable(objetivo as Usuario)) {
+      error.value = esSuperAdmin(objetivo.email)
+        ? 'El Super Administrador es un registro base del sistema y no puede ser editado.'
+        : MENSAJE_ADMIN_COOP_INTOCABLE;
+      throw new Error(error.value);
+    }
 
+    loading.value = true;
     try {
       const usuarioActualizado = await actualizarUsuarioService.ejecutar(dto);
       await cargarUsuarios();
@@ -163,8 +203,10 @@ export function useUsuarios(
 
     try {
       const target = usuarios.value.find((u) => u.id === id);
-      if (target && esSuperAdmin(target.email)) {
-        error.value = 'El Super Administrador es un registro base del sistema y no puede ser desactivado.';
+      if (target && esIntocable(target as Usuario)) {
+        error.value = esSuperAdmin(target.email)
+          ? 'El Super Administrador es un registro base del sistema y no puede ser desactivado.'
+          : MENSAJE_ADMIN_COOP_INTOCABLE;
         return;
       }
 
@@ -181,8 +223,10 @@ export function useUsuarios(
 
   async function toggleActivo(usuario: Usuario): Promise<void> {
     if (!usuario.id) return;
-    if (esSuperAdmin(usuario.email)) {
-      error.value = 'El Super Administrador es un registro base del sistema y no puede ser desactivado.';
+    if (esIntocable(usuario)) {
+      error.value = esSuperAdmin(usuario.email)
+        ? 'El Super Administrador es un registro base del sistema y no puede ser desactivado.'
+        : MENSAJE_ADMIN_COOP_INTOCABLE;
       return;
     }
     return actualizar({
@@ -214,6 +258,8 @@ export function useUsuarios(
 
   return {
     usuarios,
+    usuariosVisibles,
+    esIntocable,
     choferesActivos,
     loading,
     error,

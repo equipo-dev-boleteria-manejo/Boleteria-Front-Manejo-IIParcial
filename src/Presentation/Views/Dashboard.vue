@@ -3,15 +3,15 @@
     <!-- Barra Superior de Filtros y Rango de Fechas (Estilo MyGeotab Analytics) -->
     <section class="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-center justify-between gap-3">
       <div class="flex items-center gap-2.5 w-full md:w-auto">
-        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 font-black text-sm">
+        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-black text-sm" :class="vista.chip">
           📊
         </div>
         <div>
-          <h1 class="text-sm font-black text-slate-900 tracking-tight leading-tight">
-            Panel de Control y Analítica
+          <h1 class="text-sm font-black tracking-tight leading-tight" :class="vista.acentoTexto">
+            {{ tituloDashboard }}
           </h1>
           <p class="text-[11px] text-slate-500 font-medium">
-            Métricas operativas en tiempo real para {{ rolEtiqueta }}
+            {{ mensajeDashboard }}
           </p>
         </div>
       </div>
@@ -23,7 +23,7 @@
             type="button"
             @click="cambiarPeriodo('hoy')"
             class="px-3 py-1 rounded-lg transition-all cursor-pointer"
-            :class="periodoSeleccionado === 'hoy' ? 'bg-white text-blue-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'"
+            :class="periodoSeleccionado === 'hoy' ? vista.chip : 'text-slate-600 hover:text-slate-900'"
           >
             Hoy
           </button>
@@ -31,7 +31,7 @@
             type="button"
             @click="cambiarPeriodo('semana')"
             class="px-3 py-1 rounded-lg transition-all cursor-pointer"
-            :class="periodoSeleccionado === 'semana' ? 'bg-white text-blue-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'"
+            :class="periodoSeleccionado === 'semana' ? vista.chip : 'text-slate-600 hover:text-slate-900'"
           >
             7 Días
           </button>
@@ -39,7 +39,7 @@
             type="button"
             @click="cambiarPeriodo('mes')"
             class="px-3 py-1 rounded-lg transition-all cursor-pointer"
-            :class="periodoSeleccionado === 'mes' ? 'bg-white text-blue-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'"
+            :class="periodoSeleccionado === 'mes' ? vista.chip : 'text-slate-600 hover:text-slate-900'"
           >
             30 Días
           </button>
@@ -47,7 +47,7 @@
             type="button"
             @click="cambiarPeriodo('personalizado')"
             class="px-3 py-1 rounded-lg transition-all cursor-pointer"
-            :class="periodoSeleccionado === 'personalizado' ? 'bg-white text-blue-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'"
+            :class="periodoSeleccionado === 'personalizado' ? vista.chip : 'text-slate-600 hover:text-slate-900'"
           >
             Personalizado
           </button>
@@ -58,18 +58,21 @@
           <input
             v-model="fechaInicio"
             type="date"
-            class="rounded-xl border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 font-medium"
+            class="rounded-xl border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-700 outline-none focus:ring-2 font-medium"
+            :class="vista.foco"
           />
           <span class="text-xs text-slate-400">a</span>
           <input
             v-model="fechaFin"
             type="date"
-            class="rounded-xl border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 font-medium"
+            class="rounded-xl border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-700 outline-none focus:ring-2 font-medium"
+            :class="vista.foco"
           />
           <button
             type="button"
             @click="cargarDashboard()"
-            class="rounded-xl bg-blue-600 px-3 py-1 text-xs font-bold text-white hover:bg-blue-700 transition-colors shadow-2xs cursor-pointer"
+            class="rounded-xl px-3 py-1 text-xs font-bold transition-colors cursor-pointer"
+            :class="vista.boton"
           >
             Filtrar
           </button>
@@ -156,8 +159,41 @@
         </article>
       </section>
 
-      <!-- Panel de Gráficos Analíticos (Estilo MyGeotab Dashboard) -->
-      <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <!-- Accesos rápidos del rol: cada usuario ve las acciones de su menú -->
+      <section class="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs" aria-label="Accesos rápidos por rol">
+        <div class="mb-3 flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <div>
+            <h2 class="text-sm font-black text-slate-900">Tu espacio de trabajo</h2>
+            <p class="text-[11px] text-slate-500">Accesos directos disponibles para {{ rolEtiqueta.toLowerCase() }}.</p>
+          </div>
+          <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-slate-500">
+            {{ rolEtiqueta }}
+          </span>
+        </div>
+        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+          <router-link
+            v-for="accion in accesosRol"
+            :key="accion.to"
+            :to="accion.to"
+            class="group flex items-start gap-3 rounded-xl border bg-slate-50/70 p-3 transition"
+            :class="vista.borde"
+          >
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-base shadow-xs ring-1 ring-slate-200">
+              {{ accion.icono }}
+            </span>
+            <span class="min-w-0">
+              <span class="block text-xs font-black text-slate-900">{{ accion.titulo }}</span>
+              <span class="mt-0.5 block text-[11px] leading-snug text-slate-500">{{ accion.descripcion }}</span>
+            </span>
+          </router-link>
+        </div>
+        <p v-if="notaRol" class="mt-3 rounded-xl px-3 py-2 text-[11px] font-semibold" :class="vista.chip">
+          💡 {{ notaRol }}
+        </p>
+      </section>
+
+      <!-- Panel de Gráficos Analíticos (solo para perfiles operativos) -->
+      <section v-if="mostrarAnalitica" class="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <!-- Gráfico 1: Tendencia de Ventas e Ingresos (Bar/Line Chart) -->
         <article class="lg:col-span-2 rounded-2xl bg-white p-5 border border-slate-200/90 shadow-xs flex flex-col justify-between">
           <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -190,7 +226,7 @@
             </article>
 
             <!-- Gráfico 2: Cuadro de Mando de Estado de Flota (Doughnut Chart) -->
-            <article class="rounded-2xl bg-white p-5 border border-slate-200/90 shadow-xs flex flex-col justify-between">
+            <article v-if="mostrarFlota" class="rounded-2xl bg-white p-5 border border-slate-200/90 shadow-xs flex flex-col justify-between">
               <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div>
                   <h2 class="text-sm font-black text-slate-900 uppercase tracking-wide">
@@ -237,7 +273,7 @@
           </section>
 
           <!-- Fila 2 de Gráficos: Métodos de Pago y Desempeño Operativo -->
-          <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <section v-if="mostrarAnalitica" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <!-- Gráfico 3: Participación por Método de Pago (Horizontal Bar / Pie) -->
             <article class="rounded-2xl bg-white p-5 border border-slate-200/90 shadow-xs flex flex-col justify-between">
               <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -324,6 +360,19 @@
               </div>
             </article>
           </section>
+
+          <!-- Los perfiles sin analítica operativa ven solo su información -->
+          <section v-else class="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+            <div class="flex items-start gap-4">
+              <span class="text-3xl" aria-hidden="true">{{ iconoRol }}</span>
+              <div>
+                <h2 class="text-sm font-black text-slate-900">{{ tituloRolPanel }}</h2>
+                <p class="mt-1 max-w-3xl text-xs leading-relaxed text-slate-500">
+                  {{ detalleRolPanel }}
+                </p>
+              </div>
+            </div>
+          </section>
     </template>
   </div>
 </template>
@@ -331,7 +380,9 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { useDashboard } from '../Composables/useDashboard'
+import { useVistaTema } from '../Composables/useVistaTema'
 import { useAuthStore } from '../Store/authStore'
+import { esSuperAdmin } from '../../Domain/Constants/SuperAdmin'
 import {
   Chart as ChartJS,
   Title,
@@ -359,6 +410,7 @@ ChartJS.register(
 )
 
 const authStore = useAuthStore()
+const vista = useVistaTema()
 const {
   resumen,
   loading,
@@ -382,6 +434,99 @@ onMounted(() => {
 const rolEtiqueta = computed(() => {
   const r = (authStore.user?.rol || 'cliente').toUpperCase()
   return r
+})
+
+const tipoDashboard = computed(() => resumen.value?.tipo ?? 'cliente')
+const esSuper = computed(() => esSuperAdmin(authStore.user?.email))
+const esAdminCooperativa = computed(() => tipoDashboard.value === 'admin' && !esSuper.value)
+const mostrarAnalitica = computed(
+  () => esAdminCooperativa.value || tipoDashboard.value === 'cooperativa',
+)
+const mostrarFlota = computed(() => esAdminCooperativa.value)
+
+const tituloDashboard = computed(() => {
+  if (esSuper.value) return 'Panel de Superadministración'
+  if (tipoDashboard.value === 'admin') return 'Panel de Control y Analítica'
+  if (tipoDashboard.value === 'cooperativa') return 'Panel de Ventanilla'
+  if (tipoDashboard.value === 'chofer') return 'Mi Panel de Chofer'
+  return 'Mi Panel de Viajes'
+})
+
+const mensajeDashboard = computed(
+  () => resumen.value?.mensajeRol || `Resumen operativo para ${rolEtiqueta.value}`,
+)
+
+interface AccesoRol {
+  to: string
+  titulo: string
+  descripcion: string
+  icono: string
+}
+
+const accesosRol = computed<AccesoRol[]>(() => {
+  if (esSuper.value) {
+    return [
+      { to: '/admin/cooperativas', titulo: 'Cooperativas', descripcion: 'Alta en 2 pasos y listado general.', icono: '🏢' },
+      { to: '/admin/marcas', titulo: 'Marcas de Buses', descripcion: 'Chasis y carrocerías del catálogo.', icono: '🏷️' },
+      { to: '/admin/ubicaciones', titulo: 'Provincias y Ciudades', descripcion: 'Orígenes y destinos disponibles.', icono: '📍' },
+    ]
+  }
+
+  if (tipoDashboard.value === 'admin') {
+    return [
+      { to: '/admin/perfil', titulo: 'Perfil de Cooperativa', descripcion: 'Logo y colores institucionales.', icono: '🎨' },
+      { to: '/admin/plantillas', titulo: 'Plantillas de Asientos', descripcion: 'Diseña la distribución de cada bus.', icono: '💺' },
+      { to: '/admin/buses', titulo: 'Flota y Buses', descripcion: 'Registra y administra tus unidades.', icono: '🚌' },
+      { to: '/admin/frecuencias', titulo: 'Frecuencias', descripcion: 'Rutas, tarifas y horarios.', icono: '🕒' },
+    ]
+  }
+
+  if (tipoDashboard.value === 'cooperativa') {
+    return [
+      { to: '/oficinista/venta-boletos', titulo: 'Venta en Ventanilla', descripcion: 'Emite boletos en el terminal.', icono: '🎟️' },
+      { to: '/oficinista/aprobar-pagos', titulo: 'Aprobar Transferencias', descripcion: 'Valida los abonos pendientes.', icono: '✅' },
+      { to: '/buscar', titulo: 'Consultar salidas', descripcion: 'Revisa disponibilidad antes de vender.', icono: '🔎' },
+      { to: '/reportes', titulo: 'Auditoría y Reportes', descripcion: 'Consulta la trazabilidad de ventas.', icono: '📋' },
+    ]
+  }
+
+  if (tipoDashboard.value === 'chofer') {
+    return [
+      { to: '/chofer/mis-rutas', titulo: 'Mis Rutas', descripcion: 'Frecuencias asignadas e inicio de ruta.', icono: '🧭' },
+      { to: '/chofer/validar-qr', titulo: 'Control de Abordaje', descripcion: 'Escanea los QR antes de salir.', icono: '📱' },
+    ]
+  }
+
+  return [
+    { to: '/cliente/comprar-boleto', titulo: 'Comprar boleto', descripcion: 'Elige tu ruta, asientos y forma de pago.', icono: '🎟️' },
+    { to: '/cliente/mis-boletos', titulo: 'Mis Boletos', descripcion: 'Consulta tus compras y comprobantes.', icono: '🎫' },
+  ]
+})
+
+const notaRol = computed(() => {
+  if (esSuper.value) return 'Tu panel se limita a la administración global; cada cooperativa gestiona su propia operación.'
+  if (tipoDashboard.value === 'admin') return 'Configura plantillas, flota y frecuencias antes de habilitar la venta de pasajes.'
+  if (tipoDashboard.value === 'cooperativa') return 'En ventanilla el pago queda registrado como aprobado: comprueba el dinero antes de emitir los boletos.'
+  if (tipoDashboard.value === 'chofer') return 'Revisa tu hoja de ruta y valida el QR de cada pasajero antes del despacho.'
+  return 'Elige tu ruta, selecciona asientos y confirma con tus datos guardados o los de cada pasajero.'
+})
+
+const iconoRol = computed(() => {
+  if (esSuper.value) return '🏢'
+  if (tipoDashboard.value === 'chofer') return '🧭'
+  return '🎫'
+})
+
+const tituloRolPanel = computed(() => {
+  if (esSuper.value) return 'Administración global'
+  if (tipoDashboard.value === 'chofer') return 'Tu jornada de conductor'
+  return 'Tus viajes y boletos'
+})
+
+const detalleRolPanel = computed(() => {
+  if (esSuper.value) return 'Los indicadores operativos y la analítica de flota pertenecen a cada cooperativa. Usa los accesos rápidos para administrar el sistema.'
+  if (tipoDashboard.value === 'chofer') return 'Aquí encontrarás diariamente tus frecuencias asignadas y el control de abordaje. Las métricas de ventas no forman parte de tu rol.'
+  return 'Consulta tus boletos, comprobantes y próximos viajes desde los accesos rápidos. Las métricas de flota no forman parte de tu rol.'
 })
 
 const totalBuses = computed(() => {
@@ -430,7 +575,7 @@ const ventasChartOptions = {
     y: {
       grid: { color: '#f1f5f9' },
       ticks: {
-        callback: (val: any) => `$${val}`,
+        callback: (valor: number | string) => `$${valor}`,
       },
     },
   },

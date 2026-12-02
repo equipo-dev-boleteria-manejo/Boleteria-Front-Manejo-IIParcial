@@ -48,10 +48,30 @@ export class SupabaseAuthRepository implements IAuthRepository {
 
     // Fail-fast: si el Identity Provider rechaza las credenciales o no emite sesión, corte inmediato
     if (authError || !authData.user || !authData.session?.access_token) {
-      if (authError?.message?.toLowerCase().includes('email not confirmed')) {
+      const detalle =
+        authError?.message ||
+        (!authData.user
+          ? 'Supabase no reconoció ese correo/usuario'
+          : 'Supabase no devolvió una sesión válida');
+
+      if (/email not confirmed/i.test(detalle)) {
         throw new UsuarioException('El correo aún no ha sido confirmado en Supabase Auth.');
       }
-      throw new CredencialesInvalidasException();
+      if (/email logins are disabled|email provider.*disabled|email.*signins?.*disabled/i.test(detalle)) {
+        throw new UsuarioException(
+          'El proveedor de correo está desactivado en Supabase. Actívalo en ' +
+            'Authentication → Providers → Email y vuelve a intentar.',
+        );
+      }
+      if (/failed to fetch|networkerror|fetchfailed|load failed/i.test(detalle)) {
+        throw new UsuarioException(
+          `No se pudo conectar con Supabase al iniciar sesión (${detalle}). ` +
+            'Revisa .env, reinicia Vite y comprueba que el proyecto no esté pausado.',
+        );
+      }
+      // Se conserva el tipo de excepción para la capa de dominio, pero se añade
+      // el motivo real de Supabase para poder diagnosticar sin adivinar.
+      throw new CredencialesInvalidasException(detalle);
     }
 
     // 2. Hidratación de perfil de dominio para el usuario autenticado

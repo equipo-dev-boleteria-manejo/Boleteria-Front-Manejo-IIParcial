@@ -17,6 +17,14 @@ describe('useDashboard Composable', () => {
       mensajeRol: 'Panel Admin',
       kpis: [{ etiqueta: 'Usuarios', valor: 100, icono: 'users' }],
       ventasSemana: [{ etiqueta: 'Lun', valor: 200 }],
+      ventasDetalladas: [],
+      metodosPago: [],
+      topRutas: [],
+      estadoFlota: {
+        activos: 10,
+        mantenimiento: 0,
+        inactivos: 0,
+      },
       metricasGenerales: {
         totalUsuarios: 100,
         totalBusesActivos: 10,

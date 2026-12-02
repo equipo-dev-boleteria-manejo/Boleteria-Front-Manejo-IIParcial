@@ -111,4 +111,30 @@ describe('authStore - Protección contra falsificación de perfil (La Servilleta
     expect(store.user).toBeNull();
     expect(localStorage.getItem('boleteria_auth_user_profile')).toBeNull();
   });
+
+  it('actualiza teléfono y foto del perfil sin cambiar rol ni identidad', async () => {
+    const usuarioReal = new Usuario(
+      'cliente.demo@boleteria-demo.com',
+      new Cedula('1710034065'),
+      'Ana',
+      'Torres',
+      RolUsuario.CLIENTE
+    );
+    usuarioReal.id = 'usr-cliente';
+
+    vi.mocked(loginUseCase.getCurrentUser).mockResolvedValue(usuarioReal);
+
+    const store = useAuthStore();
+    await store.initializeAuth();
+
+    const actualizado = store.actualizarPerfil({
+      telefono: '0991234567',
+      fotoUrl: 'data:image/png;base64,abc',
+    });
+
+    expect(actualizado?.telefono).toBe('0991234567');
+    expect(actualizado?.fotoUrl).toBe('data:image/png;base64,abc');
+    expect(store.user?.rol).toBe(RolUsuario.CLIENTE);
+    expect(store.user?.email).toBe('cliente.demo@boleteria-demo.com');
+  });
 });

@@ -46,19 +46,22 @@
                 </div>
               </slot>
 
-              <button
-                type="button"
-                class="rounded-lg p-1.5 transition-colors cursor-pointer"
-                :class="
-                  variant === 'primary'
-                    ? 'text-blue-100 hover:text-white hover:bg-white/10'
-                    : 'text-slate-400 hover:text-slate-600 hover:bg-slate-100'
-                "
-                aria-label="Cerrar modal"
-                @click="close"
-              >
-                <span class="text-base leading-none font-bold">✕</span>
-              </button>
+              <div class="flex items-center gap-2">
+                <slot name="header-actions" :close="close" />
+                <button
+                  type="button"
+                  class="rounded-lg p-1.5 transition-colors cursor-pointer"
+                  :class="
+                    variant === 'primary'
+                      ? 'text-blue-100 hover:text-white hover:bg-white/10'
+                      : 'text-slate-400 hover:text-slate-600 hover:bg-slate-100'
+                  "
+                  aria-label="Cerrar modal"
+                  @click="close"
+                >
+                  <span class="text-base leading-none font-bold">✕</span>
+                </button>
+              </div>
             </div>
 
             <!-- Body -->
@@ -89,7 +92,7 @@ import { computed, watch, onMounted, onUnmounted } from 'vue'
 interface Props {
   modelValue: boolean
   title?: string
-  maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl'
+  maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '4xl'
   closeOnClickOutside?: boolean
   closeOnEsc?: boolean
   variant?: 'primary' | 'neutral'
@@ -129,6 +132,8 @@ const maxWidthClass = computed(() => {
       return 'max-w-xl'
     case '2xl':
       return 'max-w-2xl'
+    case '4xl':
+      return 'max-w-4xl'
     case 'md':
     default:
       return 'max-w-md'

@@ -36,6 +36,7 @@
 
         <CreateButton
           label="Registrar Nuevo Usuario"
+          :class="vista.boton"
           @click="abrirModalCrear"
         />
       </div>
@@ -43,7 +44,7 @@
 
     <!-- Estado 1: CARGANDO -->
     <div v-if="loading" class="rounded-2xl bg-white border border-slate-200 p-12 text-center shadow-sm space-y-4" aria-busy="true">
-      <div class="animate-spin h-8 w-8 text-blue-600 mx-auto">
+      <div class="animate-spin h-8 w-8 mx-auto" :class="vista.acentoTexto">
         <svg class="w-full h-full" fill="none" viewBox="0 0 24 24">
           <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
           <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
@@ -86,7 +87,7 @@
             <tr
               v-for="u in usuariosPaginados"
               :key="u.id"
-              class="hover:bg-blue-50/50 transition-colors"
+              class="hover:bg-slate-50 transition-colors"
             >
               <td class="px-6 py-3">
                 <div class="flex items-center gap-3">
@@ -117,7 +118,7 @@
               <td class="px-6 py-3 text-center">
                 <!-- Super Admin base: estado inmutable y protegido -->
                 <span
-                  v-if="esSuperAdmin(u.email) || esSuperAdmin(u.cedula?.valor)"
+                  v-if="esIntocable(u)"
                   class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-50 text-amber-800 border border-amber-200 shadow-2xs"
                   title="Usuario base del sistema. No puede ser desactivado."
                 >
@@ -141,14 +142,22 @@
               <td class="px-6 py-3 text-right">
                 <div class="flex items-center justify-end gap-2">
                   <ActionButton
+                    v-if="!esIntocable(u)"
                     action="edit"
                     :aria-label="`Editar usuario ${u.nombres}`"
                     @click="abrirModalEditar(u)"
                   />
+                  <span
+                    v-else
+                    class="text-[10px] font-bold text-slate-500 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-lg"
+                    title="Solo el Superadministrador puede editar este perfil"
+                  >
+                    Sin edición
+                  </span>
 
                   <!-- Super Admin base protegido: botón de baja bloqueado -->
                   <span
-                    v-if="esSuperAdmin(u.email) || esSuperAdmin(u.cedula?.valor)"
+                    v-if="esIntocable(u)"
                     class="text-[10px] font-bold text-slate-500 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-lg"
                     title="Este usuario es intocable"
                   >
@@ -194,6 +203,16 @@
         <div v-if="errorFormulario" class="p-2.5 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold border border-rose-200 flex items-center gap-2">
           <span>⚠️</span>
           <span>{{ errorFormulario }}</span>
+        </div>
+
+        <div
+          v-if="!esSuper"
+          class="rounded-xl border px-3 py-2 text-[11px] font-semibold"
+          :class="vista.botonSuave"
+        >
+          🛡️ Como administrador de cooperativa puedes crear <strong>Oficinistas</strong>,
+          <strong>Choferes</strong> y <strong>Clientes</strong> de tu cooperativa. La creación de
+          cooperativas y de catálogos globales está reservada al Superadministrador.
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
@@ -253,7 +272,8 @@
                   type="button"
                   tabindex="-1"
                   @click.stop.prevent="showPassword = !showPassword"
-                  class="text-xs font-bold text-blue-600 hover:text-blue-800 cursor-pointer select-none"
+                  class="text-xs font-bold cursor-pointer select-none hover:opacity-80"
+                  :class="vista.acentoTexto"
                 >
                   {{ showPassword ? 'Ocultar' : 'Ver' }}
                 </button>
@@ -275,7 +295,8 @@
                   type="button"
                   tabindex="-1"
                   @click.stop.prevent="showConfirmPassword = !showConfirmPassword"
-                  class="text-xs font-bold text-blue-600 hover:text-blue-800 cursor-pointer select-none"
+                  class="text-xs font-bold cursor-pointer select-none hover:opacity-80"
+                  :class="vista.acentoTexto"
                 >
                   {{ showConfirmPassword ? 'Ocultar' : 'Ver' }}
                 </button>
@@ -286,11 +307,12 @@
             <div class="sm:col-span-2 rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2 space-y-1.5">
               <div class="flex items-center justify-between text-[11px] font-bold text-slate-600">
                 <span>Seguridad de contraseña</span>
-                <span class="text-blue-600 font-black">{{ completedRequirements }}/4</span>
+                <span class="font-black" :class="vista.acentoTexto">{{ completedRequirements }}/4</span>
               </div>
               <div class="h-1.5 w-full bg-slate-200 rounded-full overflow-hidden">
                 <div
-                  class="h-full bg-blue-600 transition-all duration-300"
+                  class="h-full transition-all duration-300"
+                  :class="vista.boton"
                   :style="{ width: `${(completedRequirements / 4) * 100}%` }"
                 ></div>
               </div>
@@ -318,13 +340,12 @@
                 v-model="formulario.rol"
                 :disabled="esEdicion && (esSuperAdmin(email) || esSuperAdmin(cedula))"
                 required
-                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-colors focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed appearance-none pr-10"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-colors focus:ring-2 focus:outline-none disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed appearance-none pr-10"
+                :class="vista.foco"
               >
-                <option :value="RolUsuario.ADMIN">Administrador</option>
-                <option :value="RolUsuario.ENCARGADO">Encargado</option>
-                <option :value="RolUsuario.OFICINISTA">Oficinista</option>
-                <option :value="RolUsuario.CHOFER">Chofer</option>
-                <option :value="RolUsuario.CLIENTE">Usuario Final / Cliente</option>
+                <option v-for="opcion in rolesFormulario" :key="opcion.value" :value="opcion.value">
+                  {{ opcion.label }}
+                </option>
               </select>
               <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400">
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -333,6 +354,32 @@
               </div>
             </div>
           </div>
+
+          <!-- Cooperativa destino: el superadmin no tiene una asignada en su sesión. -->
+          <div v-if="esSuper && !esEdicion" class="sm:col-span-2 space-y-1.5">
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">
+              Cooperativa <span class="text-red-500">*</span>
+            </label>
+            <select
+              v-model.number="cooperativaSeleccionada"
+              required
+              class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-colors focus:ring-2 focus:outline-none"
+              :class="vista.foco"
+            >
+              <option :value="0">Selecciona una cooperativa</option>
+              <option
+                v-for="coop in cooperativasDisponibles"
+                :key="coop.id"
+                :value="coop.id"
+              >
+                {{ coop.nombre }} — {{ coop.ruc }}
+              </option>
+            </select>
+            <p class="text-[11px] text-slate-400">
+              El usuario creado heredará esta cooperativa para tema, flota y permisos.
+            </p>
+          </div>
+
           <!-- Estado de la Cuenta (Solo en Edición) -->
           <div v-if="esEdicion" class="sm:col-span-2 space-y-1.5 pt-1">
             <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">
@@ -389,7 +436,8 @@
           <button
             type="submit"
             :disabled="guardando"
-            class="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 shadow-sm transition-all cursor-pointer"
+            class="rounded-xl px-4 py-2 text-xs font-black shadow-sm transition-all cursor-pointer"
+            :class="vista.boton"
           >
             {{ esEdicion ? 'Guardar Cambios' : 'Crear Usuario' }}
           </button>
@@ -408,6 +456,8 @@ import { useCedulaValidation } from '../Composables/useCedulaValidation'
 import { useEmailValidation } from '../Composables/useEmailValidation'
 import { RolUsuario } from '../../Domain/Constants/EstadosSistema'
 import { esSuperAdmin } from '../../Domain/Constants/SuperAdmin'
+import { useCooperativaActual } from '../Composables/useCooperativaActual'
+import { useVistaTema } from '../Composables/useVistaTema'
 import type { Usuario } from '../../Domain/Entities/Usuario'
 import ButtonBase from '../Components/ButtonBase.vue'
 import ActionButton from '../Components/ActionButton.vue'
@@ -430,9 +480,25 @@ const opcionesRol = [
 ]
 
 const uiStore = useUiStore()
+const vista = useVistaTema()
+const { authStore, rolesPermitidos, esSuper, operacion, cooperativaId } = useCooperativaActual()
+
+const ETIQUETAS_ROL: Record<string, string> = {
+  [RolUsuario.ADMIN]: 'Administrador',
+  [RolUsuario.ENCARGADO]: 'Encargado',
+  [RolUsuario.OFICINISTA]: 'Oficinista',
+  [RolUsuario.CHOFER]: 'Chofer',
+  [RolUsuario.CLIENTE]: 'Usuario Final / Cliente',
+}
+
+const rolesDisponibles = computed(() =>
+  rolesPermitidos.value.map((rol) => ({ value: rol, label: ETIQUETAS_ROL[rol] ?? rol })),
+)
 
 const {
   usuarios,
+  usuariosVisibles,
+  esIntocable,
   loading,
   error,
   mensajeExito,
@@ -452,13 +518,20 @@ const {
   toggleActivo,
   existeCedula,
   existeEmail,
-} = useUsuarios()
+} = useUsuarios(
+  undefined,
+  undefined,
+  undefined,
+  undefined,
+  !esSuper.value,
+  { emailSesion: authStore.user?.email ?? '', esSuper: esSuper.value },
+)
 
 const resumenUsuarios = computed(() => {
-  const total = usuarios.value.length
-  const activos = usuarios.value.filter((u) => u.activo).length
-  const inactivos = usuarios.value.filter((u) => !u.activo).length
-  const personal = usuarios.value.filter(
+  const total = usuariosVisibles.value.length
+  const activos = usuariosVisibles.value.filter((u) => u.activo).length
+  const inactivos = usuariosVisibles.value.filter((u) => !u.activo).length
+  const personal = usuariosVisibles.value.filter(
     (u) =>
       u.rol === RolUsuario.ADMIN ||
       u.rol === RolUsuario.ENCARGADO ||
@@ -550,6 +623,20 @@ const formulario = ref({
   activo: true,
 })
 
+/** El superadmin elige la cooperativa; el admin usa la de su propia sesión. */
+const cooperativaSeleccionada = ref<number>(cooperativaId.value)
+const cooperativasDisponibles = computed(() =>
+  operacion.cooperativas.filter((coop) => coop.estado !== 'Inactiva'),
+)
+
+const rolesFormulario = computed(() => {
+  const base = [...rolesDisponibles.value]
+  if (esEdicion.value && formulario.value.rol && !base.some((r) => r.value === formulario.value.rol)) {
+    base.unshift({ value: formulario.value.rol, label: ETIQUETAS_ROL[formulario.value.rol] ?? formulario.value.rol })
+  }
+  return base
+})
+
 watch([busqueda, filtroRol, registrosPorPagina], () => {
   paginaActual.value = 1
 })
@@ -566,9 +653,10 @@ function abrirModalCrear() {
     id: '',
     nombres: '',
     apellidos: '',
-    rol: RolUsuario.OFICINISTA,
+    rol: (rolesDisponibles.value[0]?.value ?? RolUsuario.OFICINISTA) as RolUsuario,
     activo: true,
   }
+  cooperativaSeleccionada.value = cooperativaId.value
   resetCedula()
   resetEmail()
   resetPasswordFields()
@@ -577,6 +665,16 @@ function abrirModalCrear() {
 }
 
 function abrirModalEditar(u: Usuario) {
+  if (esIntocable(u)) {
+    uiStore.showAlert({
+      title: 'Acción Bloqueada',
+      message: esSuperAdmin(u.email)
+        ? 'El usuario Super Administrador es un registro base del sistema y no puede ser editado.'
+        : 'El usuario administrador de la cooperativa solo puede ser editado por el Superadministrador.',
+      type: 'warning',
+    })
+    return
+  }
   esEdicion.value = true
   formulario.value = {
     id: u.id || '',
@@ -596,6 +694,17 @@ function abrirModalEditar(u: Usuario) {
 
 async function guardar() {
   errorFormulario.value = null
+
+  if (!rolesPermitidos.value.includes(formulario.value.rol)) {
+    errorFormulario.value = 'Tu rol no permite asignar el rol seleccionado. Solo puedes crear Oficinistas, Choferes y Clientes.'
+    return
+  }
+
+  const idCooperativa = esSuper.value ? cooperativaSeleccionada.value : cooperativaId.value
+  if (!esEdicion.value && (!idCooperativa || idCooperativa <= 0)) {
+    errorFormulario.value = 'Selecciona la cooperativa a la que pertenecerá el usuario.'
+    return
+  }
 
   if (!esEdicion.value) {
     const cedulaOk = await validateCedula()
@@ -634,6 +743,7 @@ async function guardar() {
         apellidos: formulario.value.apellidos,
         rol: formulario.value.rol,
         password: password.value,
+        cooperativaId: idCooperativa,
       })
       uiStore.showToast(`Usuario ${formulario.value.nombres} registrado con éxito.`, 'success', 3000)
     }
@@ -649,10 +759,12 @@ async function guardar() {
 
 async function confirmarBaja(u: Usuario) {
   if (!u.id) return
-  if (esSuperAdmin(u.email) || esSuperAdmin(u.cedula?.valor)) {
+  if (esIntocable(u)) {
     uiStore.showAlert({
       title: 'Acción Bloqueada',
-      message: 'El usuario Super Administrador es un registro base del sistema y no puede ser dado de baja.',
+      message: esSuperAdmin(u.email)
+        ? 'El usuario Super Administrador es un registro base del sistema y no puede ser dado de baja.'
+        : 'El usuario administrador de la cooperativa solo puede ser dado de baja por el Superadministrador.',
       type: 'warning',
     })
     return
