@@ -63,11 +63,22 @@ const CUENTAS_DEMO = [
     conCooperativa: true,
   },
   {
+    // Administrador Principal (Superadmin): no pertenece a una cooperativa.
     clave: 'admin',
     email: `admin.demo@${DOMINIO_DEMO}`,
     cedula: '1712345691',
     nombres: 'Alicia',
     apellidos: 'Admin Demo',
+    rol: 'admin',
+    conCooperativa: false,
+  },
+  {
+    // Usuario de cooperativa: administra una sola cooperativa (menú de configuración).
+    clave: 'cooperativa',
+    email: `cooperativa.demo@${DOMINIO_DEMO}`,
+    cedula: '1712345750',
+    nombres: 'Carmen',
+    apellidos: 'Cooperativa Demo',
     rol: 'admin',
     conCooperativa: true,
   },
@@ -78,6 +89,26 @@ const CUENTAS_DEMO = [
     nombres: 'César',
     apellidos: 'Chofer Demo',
     rol: 'chofer',
+    conCooperativa: true,
+  },
+  {
+    // Comparte menú de oficinista, pero no tiene Perfil propio.
+    clave: 'encargado',
+    email: `encargado.demo@${DOMINIO_DEMO}`,
+    cedula: '1712345733',
+    nombres: 'Elena',
+    apellidos: 'Encargada Demo',
+    rol: 'encargado',
+    conCooperativa: true,
+  },
+  {
+    // Apoya el abordaje con el chofer asignado, sin iniciar ni finalizar viajes.
+    clave: 'ayudante',
+    email: `ayudante.demo@${DOMINIO_DEMO}`,
+    cedula: '1712345725',
+    nombres: 'Andrés',
+    apellidos: 'Ayudante Demo',
+    rol: 'ayudante',
     conCooperativa: true,
   },
 ]
