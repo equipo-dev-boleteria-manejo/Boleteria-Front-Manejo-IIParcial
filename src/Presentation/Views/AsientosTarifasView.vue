@@ -6,7 +6,9 @@ import SelectorAsientosBus, {
   type AsientoVisual,
 } from '../Components/SelectorAsientosBus.vue';
 import { useFeedback } from '../Composables/useFeedback';
+import { useVistaTema } from '../Composables/useVistaTema';
 
+const vista = useVistaTema();
 const { showInfo } = useFeedback();
 
 const asientoSeleccionado = ref<AsientoVisual | null>(null);
@@ -82,7 +84,7 @@ const handleSeleccionarAsiento = (asiento: AsientoVisual) => {
         <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-1.5">
           <div class="flex items-center justify-between">
             <span class="font-bold text-slate-800">Piso 1 · Servicio VIP</span>
-            <span class="font-extrabold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
+            <span class="font-extrabold px-2 py-0.5 rounded border" :class="[vista.fondo, vista.borde, vista.acentoTexto]">
               $15.00
             </span>
           </div>

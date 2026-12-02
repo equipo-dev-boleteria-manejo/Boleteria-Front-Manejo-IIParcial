@@ -49,4 +49,34 @@ describe('SeatType (Tipos de Asiento y Tarifas)', () => {
     expect(vip.esValido()).toBe(true);
     expect(ejecutivo.esValido()).toBe(true);
   });
+
+  it('acepta recargo y bloqueo como parámetros opcionales al final', () => {
+    const heredado = new SeatType('VIP', '#E74C3C', 15.0);
+    expect(heredado.recargoPorcentaje).toBe(0);
+    expect(heredado.bloqueado).toBe(false);
+    expect(heredado.esEditable()).toBe(true);
+
+    const normal = SeatTypeFactory.crearNormal();
+    expect(normal.recargoPorcentaje).toBe(0);
+    expect(normal.bloqueado).toBe(true);
+    expect(normal.esEditable()).toBe(false);
+
+    const vip = SeatTypeFactory.crearVIP();
+    expect(vip.recargoPorcentaje).toBe(30);
+    expect(vip.bloqueado).toBe(false);
+  });
+
+  it('calcula el precio con recargo sobre una tarifa base', () => {
+    const normal = SeatTypeFactory.crearNormal();
+    const vip = SeatTypeFactory.crearVIP();
+
+    expect(normal.precioConRecargo(4)).toBe(4);
+    expect(vip.precioConRecargo(4)).toBe(5.2);
+  });
+
+  it('no permite cambiar el recargo del tipo bloqueado', () => {
+    const normal = SeatTypeFactory.crearNormal();
+    expect(() => normal.actualizarRecargo(20)).toThrow();
+    expect(normal.recargoPorcentaje).toBe(0);
+  });
 });

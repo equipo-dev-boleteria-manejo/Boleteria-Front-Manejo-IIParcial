@@ -19,7 +19,13 @@ interface SeatTypeRow {
   PrecioBase: number | string;
   Descripcion: string | null;
   Estado: boolean;
+  // Columnas nuevas: opcionales para bases de datos que aún no las tienen.
+  RecargoPorcentaje?: number | string | null;
+  Bloqueado?: boolean | null;
 }
+
+const esTipoNormal = (nombre: string): boolean =>
+  nombre.trim().toLowerCase() === 'normal';
 
 export class SupabaseSeatTypeRepository implements ISeatTypeRepository {
   private readonly TABLA_SEAT_TYPES = 'SeatTypes';
@@ -105,6 +111,9 @@ export class SupabaseSeatTypeRepository implements ISeatTypeRepository {
   async actualizar(id: number, cambios: Partial<SeatType>): Promise<SeatType> {
     const actual = await this.obtenerPorId(id);
     if (!actual) throw new SeatTypeNoEncontradoException(id);
+    if (esTipoNormal(actual.nombre)) {
+      throw new Error('El tipo Normal es la tarifa base y no puede modificarse.');
+    }
 
     if (cambios.nombre && cambios.nombre.trim() !== actual.nombre) {
       const existe = await this.existeNombre(cambios.nombre, id);
@@ -119,6 +128,8 @@ export class SupabaseSeatTypeRepository implements ISeatTypeRepository {
       cambios.precioBase ?? actual.precioBase,
       cambios.descripcion ?? actual.descripcion,
       cambios.estado ?? actual.estado,
+      cambios.recargoPorcentaje ?? actual.recargoPorcentaje,
+      cambios.bloqueado ?? actual.bloqueado,
     );
     actualizado.id = id;
 
@@ -138,6 +149,12 @@ export class SupabaseSeatTypeRepository implements ISeatTypeRepository {
   }
 
   async eliminar(id: number): Promise<void> {
+    const actual = await this.obtenerPorId(id);
+    if (!actual) throw new SeatTypeNoEncontradoException(id);
+    if (esTipoNormal(actual.nombre)) {
+      throw new Error('El tipo Normal es la tarifa base y no puede eliminarse.');
+    }
+
     const { error } = await supabase
       .from(this.TABLA_SEAT_TYPES)
       .update({ Estado: false })
@@ -147,24 +164,33 @@ export class SupabaseSeatTypeRepository implements ISeatTypeRepository {
   }
 
   private mapearSeatType(fila: SeatTypeRow): SeatType {
+    const normal = esTipoNormal(fila.Nombre);
+    const color = /^#[0-9a-f]{6}$/i.test(String(fila.ColorHex ?? '').trim())
+      ? fila.ColorHex.trim()
+      : '#3498DB';
     const seatType = new SeatType(
       fila.Nombre,
-      fila.ColorHex,
+      color,
       Number(fila.PrecioBase ?? 0),
       fila.Descripcion ?? undefined,
       fila.Estado,
+      normal ? 0 : Number(fila.RecargoPorcentaje ?? 0),
+      normal || fila.Bloqueado === true,
     );
     seatType.id = fila.Id;
     return seatType;
   }
 
   private mapearSeatTypeAFila(seatType: SeatType) {
+    const normal = esTipoNormal(seatType.nombre);
     return {
       Nombre: seatType.nombre.trim(),
       ColorHex: seatType.colorHex.toUpperCase().trim(),
       PrecioBase: seatType.precioBase,
       Descripcion: seatType.descripcion ?? null,
       Estado: seatType.estado,
+      RecargoPorcentaje: normal ? 0 : Number(seatType.recargoPorcentaje ?? 0),
+      Bloqueado: normal || seatType.bloqueado === true,
     };
   }
 }
