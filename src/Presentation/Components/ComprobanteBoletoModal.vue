@@ -5,6 +5,20 @@
     max-width="2xl"
     @update:model-value="emit('update:modelValue', $event)"
   >
+    <!-- Acción para iniciar una nueva compra y volver al buscador -->
+    <template #header-actions>
+      <ButtonBase
+        v-if="debeMostrarComprarOtro"
+        size="sm"
+        variant="primary"
+        :class="vista.boton"
+        @click="comprarOtro"
+      >
+        <span aria-hidden="true">➕</span>
+        Comprar otro
+      </ButtonBase>
+    </template>
+
     <div class="comprobante-print space-y-5">
       <div
         v-if="generando"
@@ -177,12 +191,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, inject, nextTick, onMounted, ref, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import JsBarcode from 'jsbarcode'
 import QRCode from 'qrcode'
 import ModalBase from './ModalBase.vue'
 import ButtonBase from './ButtonBase.vue'
+import { useVistaTema } from '../Composables/useVistaTema'
+import { REINICIO_COMPRA } from '../Composables/reinicioCompra'
 import type { Boleto } from '../../Domain/Entities/Boleto'
 import type { Venta } from '../../Domain/Entities/Venta'
 
@@ -203,17 +219,23 @@ interface Props {
   boletos?: Boleto[]
   venta?: Venta | null
   contexto?: ContextoComprobante | null
+  permitirComprarOtro?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   boletos: () => [],
   venta: null,
   contexto: null,
+  permitirComprarOtro: false,
 })
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void
+  (e: 'comprarOtro'): void
 }>()
+
+const vista = useVistaTema()
+const reiniciarDesdeContenedor = inject(REINICIO_COMPRA, null)
 
 const refsQr = ref<Array<HTMLCanvasElement | null>>([])
 const refsCodigoBarras = ref<Array<HTMLCanvasElement | null>>([])
@@ -252,6 +274,10 @@ const total = computed(() => {
     0,
   )
 })
+
+const debeMostrarComprarOtro = computed(
+  () => props.permitirComprarOtro || reiniciarDesdeContenedor !== null,
+)
 
 const esPendiente = computed(() => {
   const estadoNormalizado = String(estado.value).toLowerCase()
@@ -371,6 +397,17 @@ function claseEstado(valor: string): string {
 
 function imprimir(): void {
   window.print()
+}
+
+/**
+ * Cierra el comprobante y reinicia el flujo llevando al buscador público.
+ * El contenedor (ComprarBoleto.vue) provee la acción de reinicio para que
+ * pueda limpiar su estado y remontar el buscador sin tocar BuscarRutas.vue.
+ */
+async function comprarOtro(): Promise<void> {
+  emit('update:modelValue', false)
+  emit('comprarOtro')
+  if (reiniciarDesdeContenedor) await reiniciarDesdeContenedor()
 }
 
 watch(

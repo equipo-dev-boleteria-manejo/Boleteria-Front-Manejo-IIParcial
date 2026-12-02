@@ -2,6 +2,7 @@
 import { ref, onMounted, onBeforeUnmount, nextTick, watch } from 'vue';
 import { loadStripe, type Stripe, type StripeElements, type StripeCardElement } from '@stripe/stripe-js';
 import ButtonBase from './ButtonBase.vue';
+import type { ResultadoPagoStripe } from './stripePago';
 
 interface Props {
   amount: number;
@@ -22,8 +23,8 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<{
   (e: 'ready'): void;
-  (e: 'success', paymentResult: any): void;
-  (e: 'error', error: any): void;
+  (e: 'success', paymentResult: ResultadoPagoStripe): void;
+  (e: 'error', error: string): void;
 }>();
 
 const stripeKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || '';
@@ -77,7 +78,7 @@ onMounted(async () => {
       isStripeLoaded.value = true;
     }
     emit('ready');
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.warn('No se pudo inicializar Stripe Elements:', err);
     emit('ready');
   }
@@ -104,8 +105,9 @@ const handleSubmit = async () => {
     });
 
     if (error) {
-      errorMessage.value = error.message || 'Ocurrió un error al procesar el pago con tarjeta.';
-      emit('error', error);
+      const mensaje = error.message || 'Ocurrió un error al procesar el pago con tarjeta.';
+      errorMessage.value = mensaje;
+      emit('error', mensaje);
       isProcessing.value = false;
       return;
     }

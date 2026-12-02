@@ -134,6 +134,37 @@ describe('ConfirmarCompra (Caso de Uso)', () => {
     expect(resultado.total).toBe(20);
   });
 
+  it('propaga la sub-ruta elegida a todos los boletos de la compra', async () => {
+    const input: ConfirmInput = {
+      ruta: { id: 10, origen: 'Ambato', destino: 'Quito' },
+      asientos: [5, 6],
+      precioUnitario: 10,
+      metodoPago: 'Tarjeta',
+      stripeId: STRIPE_ID,
+      nombres: 'Carlos',
+      apellidos: 'Andrade',
+      cedula: '1803456789',
+      fechaNacimiento: '1995-05-15',
+      usuarioId: 'usr-456',
+      subRutaOrigen: 'Latacunga',
+      subRutaDestino: 'Riobamba',
+    };
+
+    await useCase.ejecutar(input);
+    const boletosInsertados = vi.mocked(mockBoletosRepo.insertarBoletos).mock
+      .calls[0][0] as unknown as Array<Record<string, unknown>>;
+
+    expect(boletosInsertados).toHaveLength(2);
+    expect(boletosInsertados[0]).toMatchObject({
+      SubRutaOrigen: 'Latacunga',
+      SubRutaDestino: 'Riobamba',
+    });
+    expect(boletosInsertados[1]).toMatchObject({
+      SubRutaOrigen: 'Latacunga',
+      SubRutaDestino: 'Riobamba',
+    });
+  });
+
   it('debe reservar antes de cobrar y confirmar la venta con tarjeta', async () => {
     const input: ConfirmInput = {
       ruta: { id: 10, origen: 'Ambato', destino: 'Quito' },

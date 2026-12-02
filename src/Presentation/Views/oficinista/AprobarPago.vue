@@ -1,5 +1,5 @@
 <template>
-  <div class="space-y-4 max-w-7xl mx-auto font-sans">
+  <div class="space-y-6">
     <!-- Tarjetas de Métricas / KPIs -->
     <section class="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Resumen de pagos por validar">
       <MetricCard
@@ -14,7 +14,7 @@
         :value="cargandoLista && !ventasPendientes.length ? '—' : `$${formatearPrecio(montoPendiente)}`"
         icon="💰"
         description="Total en comprobantes"
-        variant="info"
+        variant="default"
       />
       <MetricCard
         title="Con comprobante"
@@ -32,8 +32,31 @@
       />
     </section>
 
+    <!-- Estado de error global -->
+    <div
+      v-if="errorCarga"
+      role="alert"
+      aria-live="assertive"
+      class="flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 shadow-sm sm:flex-row sm:items-start sm:justify-between"
+    >
+      <div class="flex items-start gap-2.5">
+        <span class="text-base" aria-hidden="true">⚠️</span>
+        <div>
+          <p class="font-bold">No se pudo completar la operación</p>
+          <p class="mt-0.5 text-xs leading-relaxed">{{ errorCarga }}</p>
+        </div>
+      </div>
+      <button
+        type="button"
+        class="self-start rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-bold text-red-700 transition-colors hover:bg-red-100"
+        @click="errorCarga = null"
+      >
+        Descartar
+      </button>
+    </div>
+
     <!-- Barra de Búsqueda y Filtros Unificada -->
-    <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-center justify-between gap-3">
+    <div class="flex flex-col md:flex-row items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200/90 shadow-xs">
       <div class="w-full md:w-80">
         <SearchInput
           v-model="busqueda"
@@ -48,137 +71,124 @@
           :options="opcionesComprobante"
         />
 
-        <SelectFilter
-          label="Mostrar:"
-          v-model="registrosPorPagina"
-          :options="[
-            { value: 5, label: '5 filas' },
-            { value: 10, label: '10 filas' },
-            { value: 20, label: '20 filas' },
-          ]"
-        />
+        <PageSizeFilter v-model="pageSize" :options="[5, 10, 20, 50]" />
 
         <RefreshButton :loading="cargandoLista" @click="recargar" />
 
-        <router-link
-          to="/oficinista/venta-boletos"
-          class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-transparent px-3.5 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
-        >
+        <ButtonBase variant="outline" size="sm" :class="vista.botonSuave" @click="irAVentaBoletos">
           <span aria-hidden="true">🎟️</span>
           Vender en taquilla
-        </router-link>
+        </ButtonBase>
       </div>
     </div>
 
-    <!-- Estado 1: CARGANDO -->
-    <div
-      v-if="cargandoLista && !ventasPendientes.length"
-      class="rounded-2xl bg-white border border-slate-200 p-12 text-center shadow-sm space-y-4"
-      aria-busy="true"
+    <!-- Catálogo de ventas pendientes -->
+    <TableBase
+      :columns="columnas"
+      :loading="cargandoLista && !ventasPendientes.length"
+      :empty="ventasFiltradas.length === 0"
+      :empty-icon="ventasPendientes.length ? '🔍' : '✅'"
+      :empty-title="ventasPendientes.length ? 'No se encontraron ventas' : 'No hay pagos por validar'"
+      :empty-description="
+        ventasPendientes.length
+          ? 'No existen ventas que coincidan con la búsqueda o el filtro de comprobante.'
+          : 'Las compras por transferencia aparecerán aquí hasta que apruebes o rechaces el comprobante.'
+      "
+      aria-label="Ventas pendientes de validación"
     >
-      <div class="animate-spin h-8 w-8 text-blue-600 mx-auto">
-        <svg class="w-full h-full" fill="none" viewBox="0 0 24 24">
-          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-        </svg>
-      </div>
-      <p class="text-xs font-bold text-slate-500 uppercase tracking-wider">Buscando transferencias pendientes…</p>
-    </div>
+      <template v-if="ventasPendientes.length" #empty-action>
+        <ButtonBase variant="outline" size="sm" :class="vista.botonSuave" @click="resetFiltros">
+          Restablecer Filtros
+        </ButtonBase>
+      </template>
 
-    <!-- Estado 2: VACÍO -->
-    <div
-      v-else-if="!ventasPendientes.length"
-      class="rounded-2xl bg-white border border-slate-200 p-16 text-center shadow-sm space-y-3"
-    >
-      <div class="text-4xl text-slate-300">✅</div>
-      <h3 class="text-base font-black text-slate-800">No hay pagos por validar</h3>
-      <p class="text-xs text-slate-500 max-w-sm mx-auto">
-        Las compras por transferencia aparecerán aquí hasta que apruebes o rechaces el comprobante.
-      </p>
-    </div>
-
-    <!-- Estado 3: TABLA DE DATOS -->
-    <div v-else class="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden flex flex-col">
-      <div class="overflow-x-auto">
-        <table class="w-full text-left text-sm border-collapse" aria-label="Ventas pendientes de validación">
-          <thead class="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase text-slate-600 tracking-wider">
-            <tr>
-              <th scope="col" class="px-6 py-3.5">Venta</th>
-              <th scope="col" class="px-6 py-3.5">Ruta</th>
-              <th scope="col" class="px-6 py-3.5">Fecha</th>
-              <th scope="col" class="px-6 py-3.5">Vendedor</th>
-              <th scope="col" class="px-6 py-3.5 text-center">Comprobante</th>
-              <th scope="col" class="px-6 py-3.5 text-right">Total</th>
-              <th scope="col" class="px-6 py-3.5 text-right">Acciones</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100 text-xs text-slate-700 font-medium">
-            <tr
-              v-for="venta in ventasPaginadas"
-              :key="venta.id"
-              class="hover:bg-blue-50/50 transition-colors"
+      <tr
+        v-for="venta in ventasPaginadas"
+        :key="venta.id"
+        class="hover:bg-slate-50/50 transition-colors"
+      >
+        <td class="px-6 py-3">
+          <div class="font-bold text-slate-900 text-sm leading-tight">Venta #{{ venta.id }}</div>
+          <div class="text-slate-400 text-xs">{{ venta.metodoPago }}</div>
+        </td>
+        <td class="px-6 py-3">
+          <div class="font-bold text-slate-900">
+            {{ venta.ciudadOrigenVenta }} → {{ venta.ciudadDestinoVenta }}
+          </div>
+          <div class="text-slate-400 text-xs">Ruta #{{ venta.rutaId }}</div>
+        </td>
+        <td class="px-6 py-3 text-slate-500">{{ formatearFecha(venta.fechaVenta) }}</td>
+        <td class="px-6 py-3">
+          <span class="truncate font-mono text-[11px] text-slate-500">
+            {{ venta.usuarioVendedorId || 'No registrado' }}
+          </span>
+        </td>
+        <td class="px-6 py-3 text-center">
+          <span
+            class="inline-block text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full border shadow-2xs"
+            :class="
+              tieneComprobante(venta)
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : 'bg-red-50 text-red-700 border-red-200'
+            "
+          >
+            {{ tieneComprobante(venta) ? 'Adjunto' : 'Sin comprobante' }}
+          </span>
+        </td>
+        <td class="px-6 py-3 text-right font-black text-slate-900">
+          ${{ formatearPrecio(venta.total) }}
+        </td>
+        <td class="px-6 py-3 text-right">
+          <div class="flex items-center justify-end gap-2">
+            <ActionButton
+              action="primary"
+              :class="vista.botonSuave"
+              label="Revisar pago"
+              :loading="cargandoDetalle && ventaSeleccionada?.id === venta.id"
+              :disabled="procesando"
+              :aria-label="`Revisar el pago de la venta ${venta.id}`"
+              @click="abrirVenta(venta)"
             >
-              <td class="px-6 py-3">
-                <div class="font-bold text-slate-900 text-sm leading-tight">Venta #{{ venta.id }}</div>
-                <div class="text-slate-400 text-xs">{{ venta.metodoPago }}</div>
-              </td>
-              <td class="px-6 py-3">
-                <div class="font-bold text-slate-900">
-                  {{ venta.ciudadOrigenVenta }} → {{ venta.ciudadDestinoVenta }}
-                </div>
-                <div class="text-slate-400 text-xs">Ruta #{{ venta.rutaId }}</div>
-              </td>
-              <td class="px-6 py-3 text-slate-500">{{ formatearFecha(venta.fechaVenta) }}</td>
-              <td class="px-6 py-3">
-                <span class="truncate font-mono text-[11px] text-slate-500">
-                  {{ venta.usuarioVendedorId || 'No registrado' }}
-                </span>
-              </td>
-              <td class="px-6 py-3 text-center">
-                <span
-                  class="inline-block text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full border shadow-2xs"
-                  :class="
-                    tieneComprobante(venta)
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                      : 'bg-red-50 text-red-700 border-red-200'
-                  "
+              <template #icon>
+                <svg
+                  class="h-3.5 w-3.5" :class="vista.acentoTexto"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
                 >
-                  {{ tieneComprobante(venta) ? 'Adjunto' : 'Sin comprobante' }}
-                </span>
-              </td>
-              <td class="px-6 py-3 text-right font-black text-slate-900">
-                ${{ formatearPrecio(venta.total) }}
-              </td>
-              <td class="px-6 py-3 text-right">
-                <div class="flex items-center justify-end gap-2">
-                  <ButtonBase
-                    size="sm"
-                    :loading="cargandoDetalle && ventaSeleccionada?.id === venta.id"
-                    :disabled="procesando"
-                    @click="abrirVenta(venta)"
-                  >
-                    <span aria-hidden="true">🔍</span>
-                    Revisar pago
-                  </ButtonBase>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                  />
+                </svg>
+              </template>
+            </ActionButton>
+          </div>
+        </td>
+      </tr>
 
-      <PaginationControls
-        :current-page="paginaActual"
-        :total-pages="totalPaginas"
-        :total-items="ventasFiltradas.length"
-        :items-per-page="registrosPorPagina"
-        :has-prev-page="paginaActual > 1"
-        :has-next-page="paginaActual < totalPaginas"
-        @prev="paginaActual--"
-        @next="paginaActual++"
-        @set-page="(p) => (paginaActual = p)"
-      />
-    </div>
+      <template v-if="ventasFiltradas.length > 0" #footer>
+        <p>Las ventas con comprobante pueden aprobarse; las que no tienen requieren atención.</p>
+        <p class="font-semibold text-slate-600">{{ ventasFiltradas.length }} ventas listadas</p>
+      </template>
+
+      <template v-if="totalPages > 1" #pagination>
+        <PaginationControls
+          :current-page="currentPage"
+          :total-pages="totalPages"
+          :total-items="totalItems"
+          :items-per-page="pageSize"
+          :has-prev-page="hasPrevPage"
+          :has-next-page="hasNextPage"
+          @prev="prevPage"
+          @next="nextPage"
+          @set-page="setPage"
+        />
+      </template>
+    </TableBase>
 
     <ModalDetalleVenta
       v-model="modalAbierto"
@@ -193,16 +203,22 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import ActionButton from '../../Components/ActionButton.vue'
 import ButtonBase from '../../Components/ButtonBase.vue'
 import MetricCard from '../../Components/MetricCard.vue'
 import ModalDetalleVenta from '../../Components/ModalDetalleVenta.vue'
+import PageSizeFilter from '../../Components/PageSizeFilter.vue'
 import PaginationControls from '../../Components/PaginationControls.vue'
 import RefreshButton from '../../Components/RefreshButton.vue'
 import SearchInput from '../../Components/SearchInput.vue'
 import SelectFilter from '../../Components/SelectFilter.vue'
+import TableBase from '../../Components/TableBase.vue'
 import { useAuthStore } from '../../Store/authStore'
 import { useControlBoletos } from '../../Composables/useControlBoletos'
+import { usePagination } from '../../Composables/usePagination'
 import { useFeedback } from '../../Composables/useFeedback'
+import { useVistaTema } from '../../Composables/useVistaTema'
 import type { Venta } from '../../../Domain/Entities/Venta'
 import {
   MENSAJE_SESION_REQUERIDA,
@@ -211,7 +227,9 @@ import {
   supabaseConfigurado,
 } from '../../Utils/configuracion'
 
+const router = useRouter()
 const authStore = useAuthStore()
+const vista = useVistaTema()
 const { showError, showSuccess, confirm } = useFeedback()
 const {
   ventasPendientes,
@@ -229,18 +247,27 @@ const modalAbierto = ref(false)
 const ventaSeleccionada = ref<Venta | null>(null)
 const cargandoDetalle = ref(false)
 const procesando = ref(false)
+const errorCarga = ref<string | null>(null)
 const cargandoLista = computed(() => loading.value && !procesando.value)
 
-// Filtros y paginación
+// Filtros y búsqueda
 const busqueda = ref('')
 const filtroComprobante = ref<string>('Todos')
-const paginaActual = ref(1)
-const registrosPorPagina = ref(10)
 
 const opcionesComprobante = [
   { value: 'Todos', label: 'Todos' },
   { value: 'ConComprobante', label: 'Con comprobante' },
   { value: 'SinComprobante', label: 'Sin comprobante' },
+]
+
+const columnas = [
+  { key: 'venta', label: 'Venta' },
+  { key: 'ruta', label: 'Ruta' },
+  { key: 'fecha', label: 'Fecha' },
+  { key: 'vendedor', label: 'Vendedor' },
+  { key: 'comprobante', label: 'Comprobante', align: 'center' as const },
+  { key: 'total', label: 'Total', align: 'right' as const },
+  { key: 'acciones', label: 'Acciones', align: 'right' as const },
 ]
 
 function formatearPrecio(valor: number): string {
@@ -292,18 +319,28 @@ const ventasFiltradas = computed(() =>
   }),
 )
 
-const totalPaginas = computed(() =>
-  Math.max(1, Math.ceil(ventasFiltradas.value.length / registrosPorPagina.value)),
-)
+const {
+  currentPage,
+  pageSize,
+  totalItems,
+  totalPages,
+  paginatedItems: ventasPaginadas,
+  hasPrevPage,
+  hasNextPage,
+  prevPage,
+  nextPage,
+  setPage,
+} = usePagination(ventasFiltradas, { initialPageSize: 10 })
 
-const ventasPaginadas = computed(() => {
-  const inicio = (paginaActual.value - 1) * registrosPorPagina.value
-  return ventasFiltradas.value.slice(inicio, inicio + registrosPorPagina.value)
+watch([busqueda, filtroComprobante, pageSize], () => {
+  currentPage.value = 1
 })
 
-watch([busqueda, filtroComprobante, registrosPorPagina], () => {
-  paginaActual.value = 1
-})
+function resetFiltros(): void {
+  busqueda.value = ''
+  filtroComprobante.value = 'Todos'
+  currentPage.value = 1
+}
 
 async function recargar(): Promise<void> {
   if (!supabaseConfigurado) {
@@ -313,12 +350,16 @@ async function recargar(): Promise<void> {
 
   try {
     await cargarVentasPendientes()
-    paginaActual.value = 1
+    errorCarga.value = null
+    currentPage.value = 1
   } catch (error) {
-    showError(
-      obtenerMensajeError(error, 'No se pudieron cargar las ventas pendientes de validación.'),
-    )
+    errorCarga.value = obtenerMensajeError(error, 'No se pudieron cargar las ventas pendientes de validación.')
+    showError(errorCarga.value)
   }
+}
+
+function irAVentaBoletos(): void {
+  void router.push('/oficinista/venta-boletos')
 }
 
 async function abrirVenta(venta: Venta): Promise<void> {

@@ -4,6 +4,7 @@ import ModalBase from './ModalBase.vue';
 import ButtonBase from './ButtonBase.vue';
 import InputBase from './InputBase.vue';
 import StripePaymentForm from './StripePaymentForm.vue';
+import type { ResultadoPagoStripe } from './stripePago';
 import SelectorDescuentoPasajero, {
   type PasajeroData,
 } from './SelectorDescuentoPasajero.vue';
@@ -83,7 +84,7 @@ const handleArchivoChange = (event: Event) => {
   }
 };
 
-const handlePagoTarjetaExitoso = (paymentIntent: any) => {
+const handlePagoTarjetaExitoso = (paymentIntent: ResultadoPagoStripe) => {
   emit('confirmado', {
     metodoPago: 'Tarjeta',
     referencia: paymentIntent?.id || `STRIPE_${Date.now()}`,
