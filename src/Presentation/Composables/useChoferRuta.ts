@@ -21,6 +21,7 @@ import {
 import {
   ValidarBoletoRuta,
   validarBoletoRutaUseCase as defaultValidarBoleto,
+  type VerificadorHojaBoleto,
 } from '../../Application/UseCases/ValidarBoletoRuta';
 import { SupabaseRutaRepository } from '../../Infrastructure/Repositories/SupabaseRutaRepository';
 import { SupabaseBoletosRepository } from '../../Infrastructure/Repositories/SupabaseBoletosRepository';
@@ -45,11 +46,18 @@ export function useChoferRuta(
   busRepo?: IBusRepository,
   gestionarViajeUseCase?: GestionarViajeRuta,
   validarBoletoUseCase?: ValidarBoletoRuta,
+  verificadorHoja?: VerificadorHojaBoleto,
 ) {
+  const repositorioBuses = busRepo || new SupabaseBusRepository();
   const viajeUseCase = gestionarViajeUseCase || new GestionarViajeRuta(rutaRepo);
   const boletoUseCase =
     validarBoletoUseCase ||
-    (boletosRepo ? new ValidarBoletoRuta(boletosRepo) : defaultValidarBoleto);
+    (boletosRepo || verificadorHoja
+      ? new ValidarBoletoRuta(
+          boletosRepo ?? new SupabaseBoletosRepository(),
+          verificadorHoja,
+        )
+      : defaultValidarBoleto);
 
   const rutaActual = ref<Ruta | null>(null);
   const loading = ref(false);
@@ -111,6 +119,49 @@ export function useChoferRuta(
       return activa;
     } catch (err: unknown) {
       error.value = mensajeErrorParaUsuario(err, 'Error al cargar ruta asignada al chofer.');
+      throw err;
+    } finally {
+      loading.value = false;
+    }
+  }
+
+  /**
+   * El ayudante no está asignado por choferId: consulta la ruta activa de su
+   * cooperativa por fecha para poder apoyar el control de abordaje.
+   */
+  async function cargarRutaOperativa(
+    cooperativaId: number,
+    fecha?: string,
+  ): Promise<Ruta | null> {
+    loading.value = true;
+    error.value = null;
+
+    try {
+      const fechaConsulta = fecha || fechaLocalISO();
+      const [rutas, buses] = await Promise.all([
+        rutaRepo.obtenerTodas({ fecha: fechaConsulta }),
+        repositorioBuses.obtenerPorCooperativa(cooperativaId),
+      ]);
+
+      const idsBuses = new Set(
+        buses
+          .map((bus) => bus.id)
+          .filter((id): id is number => typeof id === 'number' && id > 0),
+      );
+      const propias = rutas.filter(
+        (ruta) => typeof ruta.busId === 'number' && idsBuses.has(ruta.busId),
+      );
+
+      // Priorizar ruta en curso, luego programada (igual que el chofer).
+      const activa =
+        propias.find((r) => r.estado === EstadoRuta.EN_CURSO) ||
+        propias.find((r) => r.estado === EstadoRuta.PROGRAMADA) ||
+        (propias[0] ?? null);
+
+      rutaActual.value = activa;
+      return activa;
+    } catch (err: unknown) {
+      error.value = mensajeErrorParaUsuario(err, 'Error al cargar la ruta operativa de la cooperativa.');
       throw err;
     } finally {
       loading.value = false;
@@ -273,6 +324,7 @@ export function useChoferRuta(
     minutosDesdeSalida,
     requiereObservacionPorTiempo,
     cargarRutaChofer,
+    cargarRutaOperativa,
     iniciarViaje,
     finalizarViaje,
     marcarEmergencia,

@@ -11,6 +11,7 @@
  */
 
 import type { IAbordajeBoletosRepository } from '../../Domain/Repositories/IAbordajeBoletosRepository';
+import type { Boleto } from '../../Domain/Entities/Boleto';
 import type { Ruta } from '../../Domain/Entities/Ruta';
 import { EstadoBoleto, EstadoRuta } from '../../Domain/Constants/EstadosSistema';
 import {
@@ -25,6 +26,15 @@ export interface ValidarBoletoInput {
   codigo: string;
 }
 
+/**
+ * Verificación opcional de la hoja de ruta. Devuelve un mensaje de error cuando
+ * la frecuencia/fecha/bus del boleto no coincide con una celda guardada o
+ * publicada de la cooperativa; `null` significa que la hoja es compatible.
+ */
+export type VerificadorHojaBoleto = (
+  boleto: Boleto,
+) => Promise<string | null> | string | null;
+
 export interface ValidarBoletoOutput {
   ok: boolean;
   mensaje: string;
@@ -34,7 +44,10 @@ export interface ValidarBoletoOutput {
 const ESTADOS_HABILITADOS_PARA_ABORDAR: readonly string[] = [EstadoBoleto.EMITIDO, EstadoBoleto.APROBADO];
 
 export class ValidarBoletoRuta {
-  constructor(private readonly boletosRepo: IAbordajeBoletosRepository) {}
+  constructor(
+    private readonly boletosRepo: IAbordajeBoletosRepository,
+    private readonly verificadorHoja?: VerificadorHojaBoleto,
+  ) {}
 
   async ejecutar(input: ValidarBoletoInput): Promise<ValidarBoletoOutput> {
     const { ruta, codigo } = input;
@@ -70,6 +83,11 @@ export class ValidarBoletoRuta {
       throw new BoletoNoValidoParaRutaException(
         `El boleto no está habilitado para abordar (estado: ${boleto.estado}).`,
       );
+    }
+
+    if (this.verificadorHoja) {
+      const aviso = await this.verificadorHoja(boleto);
+      if (aviso) throw new BoletoNoValidoParaRutaException(aviso);
     }
 
     await this.boletosRepo.marcarAbordado(boleto.id);

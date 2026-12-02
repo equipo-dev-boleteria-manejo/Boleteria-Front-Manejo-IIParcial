@@ -4,13 +4,26 @@ import { computed, ref } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import ValidarQR from './ValidarQR.vue';
 import { Ruta } from '../../../Domain/Entities/Ruta';
-import { EstadoRuta, RolUsuario } from '../../../Domain/Constants/EstadosSistema';
+import { Boleto } from '../../../Domain/Entities/Boleto';
+import type { HojaRutaAutomatizada } from '../../../Domain/Entities/Operacion';
+import { ValidarBoletoRuta } from '../../../Application/UseCases/ValidarBoletoRuta';
+import type { IAbordajeBoletosRepository } from '../../../Domain/Repositories/IAbordajeBoletosRepository';
+import { EstadoBoleto, EstadoRuta, RolUsuario } from '../../../Domain/Constants/EstadosSistema';
 
 const ID_CHOFER = '00000000-0000-0000-0000-000000000001';
 
 const mocks = vi.hoisted(() => ({
   chofer: {} as Record<string, unknown>,
+  choferArgs: [] as unknown[],
   auth: {} as Record<string, unknown>,
+  cooperativa: {
+    id: 1,
+    hojas: [] as HojaRutaAutomatizada[],
+  },
+  rutas: {
+    items: [] as Ruta[],
+    cargarRutas: vi.fn().mockResolvedValue(undefined),
+  },
   escaner: {
     opciones: null as null | { motivoBloqueo: () => string; alLeer: (codigo: string) => Promise<void> | void },
     alternar: vi.fn(),
@@ -25,7 +38,24 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('../../Composables/useChoferRuta', () => ({ useChoferRuta: () => mocks.chofer }));
+vi.mock('../../Composables/useChoferRuta', () => ({
+  useChoferRuta: (...args: unknown[]) => {
+    mocks.choferArgs = args;
+    return mocks.chofer;
+  },
+}));
+vi.mock('../../Composables/useCooperativaActual', () => ({
+  useCooperativaActual: () => ({
+    operacion: { hojas: mocks.cooperativa.hojas },
+    cooperativaId: { get value() { return mocks.cooperativa.id; } },
+  }),
+}));
+vi.mock('../../Composables/useRutas', () => ({
+  useRutas: () => ({
+    rutas: { get value() { return mocks.rutas.items; } },
+    cargarRutas: mocks.rutas.cargarRutas,
+  }),
+}));
 vi.mock('../../Store/authStore', () => ({ useAuthStore: () => mocks.auth }));
 vi.mock('../../Composables/useFeedback', () => ({ useFeedback: () => mocks.feedback }));
 vi.mock('../../Composables/useEscanerQr', async () => {
@@ -52,6 +82,40 @@ const crearRuta = (estado: EstadoRuta, choferId: string = ID_CHOFER): Ruta => {
   return ruta;
 };
 
+function configurarRutas(items: Ruta[]) {
+  mocks.rutas.items.splice(0, mocks.rutas.items.length, ...items);
+}
+
+function configurarHojas(hojas: HojaRutaAutomatizada[]) {
+  mocks.cooperativa.hojas.splice(0, mocks.cooperativa.hojas.length, ...hojas);
+}
+
+function crearHoja(extras: Partial<HojaRutaAutomatizada> = {}): HojaRutaAutomatizada {
+  return {
+    id: 1,
+    cooperativaId: 1,
+    grupoId: 1,
+    fechaInicio: '2026-06-15',
+    dias: 1,
+    estado: 'Guardada',
+    celdas: [{ frecuenciaId: 1, fecha: '2026-06-15', busId: 10, manual: false, descanso: false, iniciada: false }],
+    creadaPor: 'admin@example.com',
+    createdAt: '2026-06-15T00:00:00.000Z',
+    ...extras,
+  };
+}
+
+function crearBoletoEmitido(rutaId = 7): Boleto {
+  const boleto = new Boleto(5, rutaId, 12, '0926687856', 'Ana', 'Pérez', 10, undefined, EstadoBoleto.EMITIDO);
+  boleto.id = 99;
+  boleto.codigoQr = 'BOL-QR-99';
+  return boleto;
+}
+
+function verificadorDeHoja() {
+  return mocks.choferArgs[5] as (boleto: Boleto) => Promise<string | null>;
+}
+
 interface Opciones {
   ruta?: Ruta | null;
   loading?: boolean;
@@ -74,6 +138,7 @@ function configurar({ ruta = null, loading = false, error = null, requiereObserv
     minutosDesdeSalida: computed(() => 10),
     requiereObservacionPorTiempo: computed(() => requiereObservacion),
     cargarRutaChofer: vi.fn().mockResolvedValue(undefined),
+    cargarRutaOperativa: vi.fn().mockResolvedValue(undefined),
     iniciarViaje: vi.fn().mockResolvedValue(ok()),
     finalizarViaje: vi.fn().mockResolvedValue(ok()),
     marcarEmergencia: vi.fn().mockResolvedValue(ok()),
@@ -103,6 +168,10 @@ describe('ValidarQR', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.escaner.opciones = null;
+    mocks.choferArgs = [];
+    mocks.cooperativa.id = 1;
+    configurarRutas([]);
+    configurarHojas([]);
     asignarSesion();
     configurar();
   });
@@ -160,6 +229,19 @@ describe('ValidarQR', () => {
       expect(wrapper.text()).not.toContain('Viaje operativo #7');
       expect(fn('cargarRutaChofer')).not.toHaveBeenCalled();
       expect(fn('limpiar')).toHaveBeenCalled();
+    });
+
+    it('permite al ayudante apoyar el abordaje sin iniciar ni finalizar el viaje', async () => {
+      asignarSesion(RolUsuario.AYUDANTE);
+      configurar({ ruta: crearRuta(EstadoRuta.EN_CURSO) });
+      const wrapper = await montar();
+
+      expect(fn('cargarRutaOperativa')).toHaveBeenCalledWith(1);
+      expect(fn('cargarRutaChofer')).not.toHaveBeenCalled();
+      expect(wrapper.text()).toContain('Viaje operativo #7');
+      expect(wrapper.text()).toContain('Validar boleto');
+      expect(wrapper.text()).not.toContain('Iniciar viaje');
+      expect(wrapper.text()).not.toContain('Finalizar viaje');
     });
 
     it('no muestra ni permite operar una ruta asignada a otro conductor', async () => {
@@ -310,6 +392,70 @@ describe('ValidarQR', () => {
     });
   });
 
+  describe('verificación de la hoja de ruta guardada/publicada', () => {
+    beforeEach(() => {
+      configurar({ ruta: crearRuta(EstadoRuta.EN_CURSO) });
+      configurarRutas([crearRuta(EstadoRuta.EN_CURSO)]);
+      configurarHojas([crearHoja()]);
+    });
+
+    it('entrega el verificador de hoja a useChoferRuta sin alterar los parámetros existentes', async () => {
+      await montar();
+
+      expect(mocks.choferArgs).toHaveLength(6);
+      expect(verificadorDeHoja()).toBeTypeOf('function');
+    });
+
+    it('carga el catálogo de rutas una sola vez y acepta un boleto de una celda guardada', async () => {
+      await montar();
+
+      expect(await verificadorDeHoja()(crearBoletoEmitido())).toBeNull();
+      expect(mocks.rutas.cargarRutas).toHaveBeenCalledTimes(1);
+
+      configurarHojas([crearHoja({ estado: 'Publicada' })]);
+      expect(await verificadorDeHoja()(crearBoletoEmitido())).toBeNull();
+      expect(mocks.rutas.cargarRutas).toHaveBeenCalledTimes(1);
+    });
+
+    it('rechaza un boleto cuando la celda no tiene bus asignado o es de otra cooperativa', async () => {
+      await montar();
+
+      configurarHojas([crearHoja({ celdas: [{ frecuenciaId: 1, fecha: '2026-06-15', busId: null, manual: false, descanso: false, iniciada: false }] })]);
+      await expect(verificadorDeHoja()(crearBoletoEmitido())).resolves.toContain('no corresponde a una celda con bus asignado');
+
+      configurarHojas([crearHoja({ cooperativaId: 2 })]);
+      await expect(verificadorDeHoja()(crearBoletoEmitido())).resolves.toContain('no corresponde a una celda con bus asignado');
+    });
+
+    it('rechaza una hoja en borrador y avisa cuando la ruta del boleto no existe', async () => {
+      await montar();
+
+      configurarHojas([crearHoja({ estado: 'Borrador' })]);
+      await expect(verificadorDeHoja()(crearBoletoEmitido())).resolves.toContain('no corresponde a una celda con bus asignado');
+
+      await expect(verificadorDeHoja()(crearBoletoEmitido(999))).resolves.toContain('la ruta no existe');
+    });
+
+    it('conserva la validación original: bloquea el abordaje si la hoja no coincide y lo permite si coincide', async () => {
+      await montar();
+      const repo = {
+        obtenerPorCodigo: vi.fn().mockResolvedValue(crearBoletoEmitido()),
+        marcarAbordado: vi.fn().mockResolvedValue(undefined),
+      } as unknown as IAbordajeBoletosRepository;
+      const useCase = new ValidarBoletoRuta(repo, verificadorDeHoja());
+      const ruta = crearRuta(EstadoRuta.EN_CURSO);
+
+      configurarHojas([crearHoja({ celdas: [{ frecuenciaId: 1, fecha: '2026-06-15', busId: 99, manual: false, descanso: false, iniciada: false }] })]);
+      await expect(useCase.ejecutar({ ruta, codigo: 'BOL-QR-99' })).rejects.toThrow(/no corresponde a una celda con bus asignado/);
+      expect(repo.marcarAbordado).not.toHaveBeenCalled();
+
+      configurarHojas([crearHoja()]);
+      const resultado = await useCase.ejecutar({ ruta, codigo: 'BOL-QR-99' });
+      expect(resultado.ok).toBe(true);
+      expect(repo.marcarAbordado).toHaveBeenCalledWith(99);
+    });
+  });
+
   describe('escáner de cámara', () => {
     it('el botón de la cámara se bloquea hasta que el viaje esté en curso y alterna la cámara', async () => {
       configurar({ ruta: crearRuta(EstadoRuta.PROGRAMADA) });
@@ -333,7 +479,7 @@ describe('ValidarQR', () => {
 
       asignarSesion(RolUsuario.ADMIN);
       await montar();
-      expect(mocks.escaner.opciones?.motivoBloqueo()).toBe('Solo el chofer asignado puede validar boletos.');
+      expect(mocks.escaner.opciones?.motivoBloqueo()).toBe('Solo el personal asignado a la operación puede validar boletos.');
     });
 
     it('un código leído por la cámara se valida como si fuera manual', async () => {
