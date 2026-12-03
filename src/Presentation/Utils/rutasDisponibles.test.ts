@@ -54,15 +54,16 @@ describe('utilidades de búsqueda pública', () => {
     expect(asientosLibresPorRuta(item, { 10: 9 })).toBe(0)
   })
 
-  it('exige disponibilidad exacta: ni más ni menos asientos libres', () => {
+  it('exige disponibilidad mínima (>=): permite buses con capacidad igual o superior a los pasajeros', () => {
     const item = crearRutaDisponible({ totalAsientos: 3 })
 
-    // 3 - 1 = 2 libres → coincide exacto con 2 pasajeros.
+    // 3 - 1 = 2 libres → sirve para 2 pasajeros.
     expect(tieneAsientosSuficientes(item, 2, { 10: 1 })).toBe(true)
-    // 3 - 0 = 3 libres → NO sirve para 2 (antes se usaba ">=").
-    expect(tieneAsientosSuficientes(item, 2, { 10: 0 })).toBe(false)
-    // 3 - 2 = 1 libre → tampoco sirve para 2.
+    // 3 - 0 = 3 libres → también sirve para 2 pasajeros (>=).
+    expect(tieneAsientosSuficientes(item, 2, { 10: 0 })).toBe(true)
+    // 3 - 2 = 1 libre → insuficiente para 2 pasajeros.
     expect(tieneAsientosSuficientes(item, 2, { 10: 2 })).toBe(false)
+    // 3 - 0 = 3 libres → insuficiente para 4 pasajeros.
     expect(tieneAsientosSuficientes(item, 4, { 10: 0 })).toBe(false)
   })
 

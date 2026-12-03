@@ -163,15 +163,15 @@ export function asientosLibresPorRuta(
 }
 
 /**
- * Disponibilidad exacta: el bus se muestra solo si él solo tiene EXACTAMENTE
- * la cantidad pedida de asientos libres. Nunca se usa "al menos".
+ * Disponibilidad mínima: el bus se muestra cuando tiene al menos la cantidad
+ * de asientos libres solicitada por el cliente (>=).
  */
 export function tieneAsientosSuficientes(
   item: RutaDisponible,
   requeridos: number,
   ocupadosPorRuta: Readonly<Record<number, number>>,
 ): boolean {
-  return asientosLibresPorRuta(item, ocupadosPorRuta) === Math.max(1, requeridos)
+  return asientosLibresPorRuta(item, ocupadosPorRuta) >= Math.max(1, requeridos)
 }
 
 /** Hora de llegada registrada o estimada desde la duración del viaje. */
