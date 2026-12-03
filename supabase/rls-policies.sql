@@ -141,7 +141,8 @@ BEGIN
   FOREACH tabla IN ARRAY ARRAY[
     'Cooperativas', 'Buses', 'SeatTypes', 'Asientos', 'Frecuencias',
     'ParadasIntermedias', 'Rutas', 'Boletos', 'Provincias', 'Cantones',
-    'MarcasChasis', 'MarcasCarroceria', 'GruposBuses', 'PlantillasAsientos'
+    'MarcasChasis', 'MarcasCarroceria', 'GruposBuses', 'PlantillasAsientos',
+    'HojasRutaAutomatizadas', 'CeldasHojaRuta'
   ] LOOP
     CONTINUE WHEN to_regclass(format('public.%I', tabla)) IS NULL;
 

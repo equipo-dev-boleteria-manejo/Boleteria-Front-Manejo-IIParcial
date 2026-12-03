@@ -937,6 +937,50 @@ export function useOperacionRemota() {
 		}
 	}
 
+	async function sincronizarHojasRutaPublicas(): Promise<boolean> {
+		try {
+			const { data, error: err } = await supabase
+				.from('HojasRutaAutomatizadas')
+				.select('*')
+				.in('Estado', ['Publicada', 'Guardada'])
+			if (err) return false
+
+			const filas = (data ?? []) as HojaAutomatizadaRow[]
+			if (!filas.length) return true
+
+			const ids = filas
+				.map((fila) => aNumero(fila.Id ?? fila.id))
+				.filter((valor) => valor > 0)
+			let celdasFilas: CeldaHojaRutaRow[] = []
+			if (ids.length) {
+				const celdasRes = await supabase
+					.from('CeldasHojaRuta')
+					.select('*')
+					.in('HojaRutaId', ids)
+				if (celdasRes.error) return false
+				celdasFilas = (celdasRes.data ?? []) as CeldaHojaRutaRow[]
+			}
+
+			const hojasRemotas = filas.map((fila) => {
+				const hojaId = aNumero(fila.Id ?? fila.id)
+				return mapearHojaAutomatizada(
+					fila,
+					celdasFilas.filter(
+						(celda) => aNumero(celda.HojaRutaId ?? celda.hoja_ruta_id) === hojaId,
+					),
+				)
+			})
+			const idsRemotos = new Set(hojasRemotas.map((h) => h.id))
+			operacion.hojas = [
+				...operacion.hojas.filter((hoja) => !idsRemotos.has(hoja.id)),
+				...hojasRemotas,
+			]
+			return true
+		} catch {
+			return false
+		}
+	}
+
 	function limpiarError() {
 		error.value = ''
 	}
@@ -954,6 +998,7 @@ export function useOperacionRemota() {
 		sincronizarGruposYBuses,
 		sincronizarFrecuencias,
 		sincronizarHojasRuta,
+		sincronizarHojasRutaPublicas,
 		guardarHojaRemota,
 		actualizarEstadoHojaRemota,
 		actualizarCeldaRemota,

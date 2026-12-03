@@ -690,6 +690,7 @@ import ComprobanteBoletoModal from '../../Components/ComprobanteBoletoModal.vue'
 import { useAuthStore } from '../../Store/authStore'
 import { useNotificacionesStore } from '../../Store/notificacionesStore'
 import { useOperacionStore } from '../../Store/operacionStore'
+import { useOperacionRemota } from '../../Composables/useOperacionRemota'
 import { useMarca } from '../../Composables/useMarca'
 import { useRutas } from '../../Composables/useRutas'
 import { useSeleccionCompra } from '../../Composables/useSeleccionCompra'
@@ -752,6 +753,7 @@ const { destacadasPortada, listarDestacadasPortada } = usePublicidades()
 const authStore = useAuthStore()
 const notificaciones = useNotificacionesStore()
 const operacion = useOperacionStore()
+const { sincronizarHojasRutaPublicas } = useOperacionRemota()
 const marca = useMarca()
 const route = useRoute()
 const router = useRouter()
@@ -1534,6 +1536,11 @@ onMounted(() => {
   void listarDestacadasPortada().catch(() => {
     /* La búsqueda no debe fallar si las destacadas no se pueden cargar. */
   })
+  if (supabaseConfigurado) {
+    void sincronizarHojasRutaPublicas().catch(() => {
+      /* La búsqueda no debe fallar si las hojas públicas no se pueden sincronizar. */
+    })
+  }
   if (busquedaIniciada.value) void cargarDatos()
 })
 </script>
