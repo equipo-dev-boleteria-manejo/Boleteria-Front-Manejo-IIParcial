@@ -27,6 +27,7 @@
             :to="{ path: '/login', query: consultaLogin() }"
             class="rounded-xl px-3.5 py-2 text-[11px] font-black shadow-sm transition"
             :class="vista.botonSuave"
+            @click="guardarBorradorCompra"
           >
             Iniciar sesión
           </router-link>
@@ -1167,6 +1168,93 @@ function precioTramo(item: RutaDisponible): number {
   return Math.round((base * recorrido) / total * 100) / 100
 }
 
+const BORRADOR_COMPRA_KEY = 'boleteria_compra_pendiente_v1'
+
+interface BorradorCompraPendiente {
+  rutaId: number
+  subirEn: string
+  bajarEn: string
+  metodoPago: MetodoPagoOnline
+  asientos: number[]
+  pasajeros: Array<{
+    asientoId: number
+    nombres: string
+    apellidos: string
+    cedula: string
+    fechaNacimiento: string
+    esDiscapacitado: boolean
+  }>
+}
+
+function guardarBorradorCompra(): void {
+  if (!rutaSeleccionada.value?.ruta.id) return
+  try {
+    const borrador: BorradorCompraPendiente = {
+      rutaId: rutaSeleccionada.value.ruta.id,
+      subirEn: subirEn.value,
+      bajarEn: bajarEn.value,
+      metodoPago: metodoPago.value,
+      asientos: [...asientosSeleccionados.value],
+      pasajeros: pasajerosCalculados.value.map((p) => ({
+        asientoId: p.asientoId,
+        nombres: p.nombres ?? '',
+        apellidos: p.apellidos ?? '',
+        cedula: p.cedula ?? '',
+        fechaNacimiento: p.fechaNacimiento ?? '',
+        esDiscapacitado: Boolean(p.esDiscapacitado),
+      })),
+    }
+    window.sessionStorage.setItem(BORRADOR_COMPRA_KEY, JSON.stringify(borrador))
+  } catch {
+    /* Sin acceso a sessionStorage */
+  }
+}
+
+async function restaurarBorradorCompraSiExiste(): Promise<void> {
+  if (!authStore.isAuthenticated) return
+  let raw: string | null = null
+  try {
+    raw = window.sessionStorage.getItem(BORRADOR_COMPRA_KEY)
+  } catch {
+    return
+  }
+  if (!raw) return
+  let borrador: BorradorCompraPendiente | null = null
+  try {
+    borrador = JSON.parse(raw) as BorradorCompraPendiente
+  } catch {
+    try { window.sessionStorage.removeItem(BORRADOR_COMPRA_KEY) } catch { /* noop */ }
+    return
+  }
+  if (!borrador?.rutaId) return
+  const item = rutasDisponibles.value.find((r) => r.ruta.id === borrador.rutaId)
+  if (!item) return
+
+  try { window.sessionStorage.removeItem(BORRADOR_COMPRA_KEY) } catch { /* noop */ }
+  await seleccionarRuta(item)
+  if (borrador.subirEn) subirEn.value = borrador.subirEn
+  if (borrador.bajarEn) bajarEn.value = borrador.bajarEn
+  if (borrador.metodoPago === 'Transferencia' || borrador.metodoPago === 'Tarjeta') {
+    metodoPago.value = borrador.metodoPago
+  }
+  for (const asientoId of borrador.asientos ?? []) {
+    if (!asientosOcupados.value.includes(asientoId) && !asientosSeleccionados.value.includes(asientoId)) {
+      alternarAsiento(asientoId)
+    }
+  }
+  for (const p of borrador.pasajeros ?? []) {
+    if (asientosSeleccionados.value.includes(p.asientoId)) {
+      actualizarDatos(p.asientoId, {
+        nombres: p.nombres,
+        apellidos: p.apellidos,
+        cedula: p.cedula,
+        fechaNacimiento: p.fechaNacimiento,
+        esDiscapacitado: p.esDiscapacitado,
+      })
+    }
+  }
+}
+
 async function cargarDatos(): Promise<void> {
   if (!supabaseConfigurado) {
     showError(MENSAJE_SUPABASE_NO_CONFIGURADO)
@@ -1180,6 +1268,7 @@ async function cargarDatos(): Promise<void> {
     ocupadosPorRuta.value = await obtenerAsientosLibres.ejecutar(
       rutas.value.map((ruta) => ruta.id),
     )
+    await restaurarBorradorCompraSiExiste()
   } catch (error) {
     showError(
       obtenerMensajeError(error, 'No se pudieron cargar las rutas disponibles.'),
@@ -1399,6 +1488,7 @@ async function confirmar(): Promise<void> {
   errorStripe.value = null
 
   if (!authStore.isAuthenticated) {
+    guardarBorradorCompra()
     showError('Inicia sesión o crea una cuenta para confirmar tu compra.')
     await router.push({ path: '/login', query: consultaLogin() })
     return
