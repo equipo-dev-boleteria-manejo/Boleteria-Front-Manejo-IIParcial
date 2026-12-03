@@ -262,6 +262,7 @@ describe('AppLayout', () => {
       'Frecuencias',
       'Publicidad de Frecuencias',
       'Hojas de Ruta',
+      'Rutas y Choferes',
       'Gestión de Usuarios',
       'Auditoría y Reportes',
     ])
@@ -292,6 +293,7 @@ describe('AppLayout', () => {
     expect(enlaces).toContain('Hojas de Ruta')
     expect(enlaces).not.toContain('Frecuencias')
     expect(enlaces).not.toContain('Flota y Buses')
+    expect(enlaces).not.toContain('Rutas y Choferes')
     expect(wrapper.text()).not.toContain('Programación de rutas')
   })
 
