@@ -166,5 +166,48 @@ describe('GestionarFrecuenciasUseCase', () => {
       await expect(useCase.eliminarParada(0)).rejects.toThrow(FrecuenciaInvalidaException);
       expect(repo.eliminarParada).toHaveBeenCalledTimes(1);
     });
+
+    it('activa automáticamente una frecuencia con paradas al quedar configuradas en orden', async () => {
+      const inactiva = frecuenciaDePrueba(1);
+      inactiva.esDirecto = false;
+      inactiva.activa = false;
+      inactiva.establecerParadas([]);
+      const conParada = frecuenciaDePrueba(1);
+      conParada.esDirecto = false;
+      conParada.activa = false;
+      conParada.establecerParadas([new ParadaIntermedia('Latacunga', 1, 120)]);
+      vi.mocked(repo.agregarParada).mockResolvedValue(new ParadaIntermedia('Latacunga', 1, 120));
+      vi.mocked(repo.obtenerPorId).mockResolvedValue(conParada);
+      vi.mocked(repo.actualizar).mockResolvedValue(conParada);
+
+      await useCase.agregarParada(1, { ciudad: 'Latacunga', orden: 1, minutosDesdeOrigen: 120 });
+
+      expect(repo.actualizar).toHaveBeenCalledWith(1, { activa: true });
+    });
+
+    it('no reactiva una frecuencia directa que el usuario desactivó', async () => {
+      const directaDesactivada = frecuenciaDePrueba(1);
+      directaDesactivada.activa = false;
+      directaDesactivada.establecerParadas([]);
+      vi.mocked(repo.agregarParada).mockResolvedValue(new ParadaIntermedia('Latacunga', 1, 120));
+      vi.mocked(repo.obtenerPorId).mockResolvedValue(directaDesactivada);
+
+      await useCase.agregarParada(1, { ciudad: 'Latacunga', orden: 1, minutosDesdeOrigen: 120 });
+
+      expect(repo.actualizar).not.toHaveBeenCalled();
+    });
+
+    it('no activa una frecuencia con paradas que sigue sin ellas', async () => {
+      const inactiva = frecuenciaDePrueba(1);
+      inactiva.esDirecto = false;
+      inactiva.activa = false;
+      inactiva.establecerParadas([]);
+      vi.mocked(repo.agregarParada).mockResolvedValue(new ParadaIntermedia('Latacunga', 1, 120));
+      vi.mocked(repo.obtenerPorId).mockResolvedValue(inactiva);
+
+      await useCase.agregarParada(1, { ciudad: 'Latacunga', orden: 1, minutosDesdeOrigen: 120 });
+
+      expect(repo.actualizar).not.toHaveBeenCalled();
+    });
   });
 });

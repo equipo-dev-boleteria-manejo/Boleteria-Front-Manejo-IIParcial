@@ -45,7 +45,7 @@ const datos: DatosEdicionFrecuencia = {
   esDirecto: false,
   diasOperacion: ['Lunes', 'Viernes'],
   codigoAnt: 'ANT-0145',
-  resolucionAnt: '',
+  resolucionAnt: 'RES-001',
   totalParadas: 0,
 }
 
@@ -103,8 +103,8 @@ describe('FrecuenciasAdmin - editar frecuencia', () => {
     expect(campo(wrapper, '#frecuencia-origen').value).toBe('Quito')
     expect(campo(wrapper, '#frecuencia-destino').value).toBe('Cuenca')
     expect(campo(wrapper, '#frecuencia-hora').value).toBe('08:30')
-    expect(campo(wrapper, '#frecuencia-identificador').value).toBe('FR-001')
-    expect(campo(wrapper, '#frecuencia-identificador').disabled).toBe(true)
+    // E2: el código se genera internamente, no se edita ni se muestra.
+    expect(wrapper.find('#frecuencia-identificador').exists()).toBe(false)
     expect((mocks.estado.obtenerDatosEdicion as ReturnType<typeof vi.fn>)).toHaveBeenCalledWith(7)
   })
 
@@ -112,7 +112,7 @@ describe('FrecuenciasAdmin - editar frecuencia', () => {
     const wrapper = await montar()
     await wrapper.find('[aria-label="Editar la frecuencia FR-001"]').trigger('click')
 
-    await wrapper.find('#frecuencia-destino').setValue('Loja')
+    await wrapper.find('#frecuencia-destino').setValue('Loja - Loja')
     await wrapper.find('#form-frecuencia').trigger('submit')
     await flushPromises()
 
@@ -145,7 +145,7 @@ describe('FrecuenciasAdmin - editar frecuencia', () => {
     const wrapper = await montar()
     await wrapper.find('[aria-label="Editar la frecuencia FR-001"]').trigger('click')
 
-    await wrapper.find('#frecuencia-destino').setValue('Loja')
+    await wrapper.find('#frecuencia-destino').setValue('Loja - Loja')
     await wrapper.find('#form-frecuencia').trigger('submit')
     await flushPromises()
 
@@ -177,8 +177,7 @@ describe('FrecuenciasAdmin - editar frecuencia', () => {
 
     expect(wrapper.text()).toContain('Registrar nueva frecuencia')
     expect(campo(wrapper, '#frecuencia-origen').value).toBe('')
-    expect(campo(wrapper, '#frecuencia-identificador').disabled).toBe(true)
-    expect(campo(wrapper, '#frecuencia-identificador').value).toBe('FR-002')
+    expect(wrapper.find('#frecuencia-identificador').exists()).toBe(false)
   })
 })
 
@@ -195,9 +194,10 @@ describe('FrecuenciasAdmin - registrar con cooperativa por defecto', () => {
 
     expect(wrapper.text()).toContain('Cooperativa N.º 1')
 
-    await wrapper.find('#frecuencia-origen').setValue('Quito')
-    await wrapper.find('#frecuencia-destino').setValue('Ambato')
+    await wrapper.find('#frecuencia-origen').setValue('Pichincha - Quito')
+    await wrapper.find('#frecuencia-destino').setValue('Tungurahua - Ambato')
     await wrapper.find('#frecuencia-hora').setValue('07:00')
+    await wrapper.find('#frecuencia-resolucion-ant').setValue('RES-002')
     await wrapper.find('#form-frecuencia').trigger('submit')
     await flushPromises()
 
@@ -290,10 +290,10 @@ describe('FrecuenciasAdmin - editar una parada', () => {
     const crear = wrapper.findAll('button').find((boton) => boton.text().includes('Registrar frecuencia'))
     await crear?.trigger('click')
 
-    await wrapper.find('#frecuencia-origen').setValue('Quito')
-    await wrapper.find('#frecuencia-destino').setValue('Ambato')
+    await wrapper.find('#frecuencia-origen').setValue('Pichincha - Quito')
+    await wrapper.find('#frecuencia-destino').setValue('Tungurahua - Ambato')
     await wrapper.find('#frecuencia-hora').setValue('07:00')
-    await wrapper.find('#frecuencia-identificador').setValue('FR-001')
+    await wrapper.find('#frecuencia-resolucion-ant').setValue('RES-001')
     await wrapper.find('#form-frecuencia').trigger('submit')
     await flushPromises()
 
@@ -395,9 +395,10 @@ describe('FrecuenciasAdmin - frecuencias con paradas incompletas y conversión a
     const crear = wrapper.findAll('button').find((boton) => boton.text().includes('Registrar frecuencia'))
     await crear?.trigger('click')
 
-    await wrapper.find('#frecuencia-origen').setValue('Quito')
-    await wrapper.find('#frecuencia-destino').setValue('Ambato')
+    await wrapper.find('#frecuencia-origen').setValue('Pichincha - Quito')
+    await wrapper.find('#frecuencia-destino').setValue('Tungurahua - Ambato')
     await wrapper.find('#frecuencia-hora').setValue('07:00')
+    await wrapper.find('#frecuencia-resolucion-ant').setValue('RES-002')
     const directo = wrapper.findAll('input[type="checkbox"]').find((casilla) => !casilla.element.closest('fieldset'))
     await directo?.setValue(false)
     await wrapper.find('#form-frecuencia').trigger('submit')
@@ -405,7 +406,40 @@ describe('FrecuenciasAdmin - frecuencias con paradas incompletas y conversión a
 
     expect(mocks.feedback.showSuccess).toHaveBeenCalledWith('Frecuencia FR-002 registrada correctamente.')
     expect(mocks.feedback.showWarning).toHaveBeenCalledWith(
-      'La frecuencia FR-002 quedó inactiva: agrégale al menos una parada para activarla.',
+      'La frecuencia FR-002 quedó inactiva: se activará automáticamente cuando configures sus paradas en orden.',
+    )
+  })
+
+  it('agregar la primera parada de una frecuencia inactiva informa que se activó automáticamente', async () => {
+    const inactiva = { ...fila, activa: false, totalParadas: 0, faltanParadas: true }
+    configurar({
+      filaSeleccionada: ref(inactiva),
+      paradasSeleccionadas: ref([]),
+      agregarParadaAFrecuencia: vi.fn().mockResolvedValue({ ...inactiva, activa: true, totalParadas: 1 }),
+    })
+    const wrapper = await montar()
+    await wrapper.find('[aria-label="Gestionar las paradas de la frecuencia FR-001"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain(
+      'se activará automáticamente cuando las paradas queden configuradas en orden',
+    )
+
+    await wrapper.find('#parada-ciudad').setValue('Latacunga')
+    await wrapper.find('#parada-orden').setValue('1')
+    await wrapper.find('#parada-minutos').setValue('120')
+    await wrapper.find('form[aria-label="Agregar parada intermedia"]').trigger('submit')
+    await flushPromises()
+
+    expect(mocks.estado.agregarParadaAFrecuencia).toHaveBeenCalledWith(7, {
+      ciudad: 'Latacunga',
+      orden: 1,
+      minutosDesdeOrigen: 120,
+      permiteVenta: true,
+      costoProporcional: 0,
+    })
+    expect(mocks.feedback.showSuccess).toHaveBeenCalledWith(
+      'Parada agregada a la frecuencia. Se activó automáticamente al quedar las paradas en orden.',
     )
   })
 })
