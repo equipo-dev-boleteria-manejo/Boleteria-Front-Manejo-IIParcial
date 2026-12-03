@@ -121,6 +121,7 @@ describe('HojaRutaAutomatizada', () => {
     await nextTick()
 
     expect(operacion.hojas[0].estado).toBe('Guardada')
+    expect(operacion.ventaHabilitada(1, FECHA, hoja.celdas[0].frecuenciaId)).toBe(false)
 
     await boton(wrapper, 'Publicar').trigger('click')
     await flushPromises()
@@ -145,6 +146,7 @@ describe('HojaRutaAutomatizada', () => {
 
     expect(operacion.hojas[0].estado).toBe('Guardada')
     expect(boton(wrapper, 'Volver a Borrador').exists()).toBe(true)
+    expect(operacion.ventaHabilitada(1, FECHA, hoja.celdas[0].frecuenciaId)).toBe(false)
 
     await boton(wrapper, 'Volver a Borrador').trigger('click')
     await flushPromises()

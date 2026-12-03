@@ -1184,7 +1184,7 @@ export const useOperacionStore = defineStore('operacion', () => {
     )
     if (!hojasFecha.length) return false
     return hojasFecha.some((hoja) => {
-      if (hoja.estado !== 'Publicada' && hoja.estado !== 'Guardada') return false
+      if (hoja.estado !== 'Publicada') return false
       return hoja.celdas.some(
         (celda) =>
           celda.fecha === fecha &&
