@@ -79,6 +79,19 @@ describe('guards de rutas por rol', () => {
     expect(await ir('/admin/publicidad')).toBe('/admin/cooperativas')
   })
 
+  it('permite solo al administrador de cooperativa programar rutas y asignar chofer (CR-2026-0014)', async () => {
+    iniciarSesion(COOPERATIVA, RolUsuario.ADMIN)
+    expect(await ir('/admin/rutas')).toBe('/admin/rutas')
+
+    await ir('/')
+    iniciarSesion(SUPERADMIN, RolUsuario.ADMIN)
+    expect(await ir('/admin/rutas')).toBe('/admin/cooperativas')
+
+    await ir('/')
+    iniciarSesion(CHOFER, RolUsuario.CHOFER)
+    expect(await ir('/admin/rutas')).toBe('/dashboard')
+  }, 15000)
+
   it('permite al chofer consultar su historial de viajes', async () => {
     iniciarSesion(CHOFER, RolUsuario.CHOFER)
     expect(await ir('/chofer/historial-viajes')).toBe('/chofer/historial-viajes')
@@ -103,7 +116,7 @@ describe('guards de rutas por rol', () => {
     expect(await ir('/oficinista/historial-ventas')).toBe('/oficinista/historial-ventas')
     expect(await ir('/oficinista/aprobar-pagos')).toBe('/oficinista/aprobar-pagos')
     expect(await ir('/admin/hoja-ruta-automatizada')).toBe('/admin/hoja-ruta-automatizada')
-    expect(await ir('/admin/rutas')).toBe('/')
+    expect(await ir('/admin/rutas')).toBe('/dashboard')
     expect(await ir('/admin/plantillas')).toBe('/dashboard')
   }, 15000)
 

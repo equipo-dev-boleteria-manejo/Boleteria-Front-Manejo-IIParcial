@@ -676,6 +676,13 @@ const navItems: NavItem[] = [
     roles: [...ADMIN, ...OFICINISTA],
   },
   {
+    to: '/admin/rutas',
+    label: 'Rutas y Choferes',
+    desc: 'Programa los viajes del día y asigna el chofer de cada ruta.',
+    iconComponent: IconMap,
+    roles: ADMIN,
+  },
+  {
     to: '/admin/usuarios',
     label: 'Gestión de Usuarios',
     desc: 'El superadmin crea administradores; el admin crea oficinistas y choferes.',
