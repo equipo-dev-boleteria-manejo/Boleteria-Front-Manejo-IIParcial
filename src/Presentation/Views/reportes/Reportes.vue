@@ -68,7 +68,7 @@
           <label class="text-[11px] font-bold text-slate-600 uppercase tracking-wider">Resultado:</label>
           <select
             v-model="filtroResultado"
-            class="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all cursor-pointer"
+            class="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 outline-none focus:ring-2 transition-all cursor-pointer" :class="vista.foco"
           >
             <option value="Todos">Todos</option>
             <option value="Exito">Éxito</option>
@@ -80,7 +80,7 @@
           <label class="text-[11px] font-bold text-slate-600 uppercase tracking-wider">Filas:</label>
           <select
             v-model="itemsPerPage"
-            class="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all cursor-pointer"
+            class="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 outline-none focus:ring-2 transition-all cursor-pointer" :class="vista.foco"
           >
             <option :value="10">10 filas</option>
             <option :value="20">20 filas</option>
@@ -92,7 +92,7 @@
           type="button"
           :disabled="loading.auditoria || loading.cambios"
           @click="recargarTodo"
-          class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 px-3.5 py-1.5 text-xs font-bold text-slate-700 shadow-xs transition-all cursor-pointer disabled:opacity-50 ml-1"
+          class="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer disabled:opacity-50 ml-1" :class="vista.boton"
         >
           <svg class="h-3.5 w-3.5 text-slate-500" :class="loading.auditoria ? 'animate-spin' : ''" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -108,7 +108,7 @@
       class="rounded-2xl bg-white border border-slate-200 p-16 text-center shadow-sm space-y-4"
       aria-busy="true"
     >
-      <div class="animate-spin h-8 w-8 text-blue-600 mx-auto">
+      <div class="animate-spin h-8 w-8 mx-auto" :class="vista.acentoTexto">
         <svg class="w-full h-full" fill="none" viewBox="0 0 24 24">
           <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
           <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
@@ -131,7 +131,7 @@
         <button
           type="button"
           @click="limpiarFiltros"
-          class="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors"
+          class="rounded-xl border px-4 py-2 text-xs font-bold transition-colors" :class="vista.botonSuave"
         >
           Restablecer Filtros
         </button>
@@ -155,7 +155,7 @@
             <tr
               v-for="e in eventosPaginados"
               :key="e.id"
-              class="hover:bg-blue-50/50 transition-colors"
+              class="hover:bg-slate-50/50 transition-colors"
             >
               <td class="px-6 py-4 whitespace-nowrap font-mono text-[11px] text-slate-600">
                 {{ formatFecha(e.fecha) }}
@@ -181,7 +181,7 @@
                   class="inline-block text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full border shadow-2xs"
                   :class="resultadoBadgeClass(e.resultado)"
                 >
-                  {{ e.resultado || 'Exito' }}
+                  {{ e.resultado === 'Exito' ? 'Éxito' : e.resultado || 'Éxito' }}
                 </span>
               </td>
             </tr>
@@ -208,6 +208,7 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
 import { useReportes } from '../../Composables/useReportes'
+import { useVistaTema } from '../../Composables/useVistaTema'
 import MetricCard from '../../Components/MetricCard.vue'
 import InputBase from '../../Components/InputBase.vue'
 import PaginationControls from '../../Components/PaginationControls.vue'
@@ -227,6 +228,8 @@ const {
   limpiarFiltros,
   recargarTodo,
 } = useReportes()
+
+const vista = useVistaTema()
 
 onMounted(() => {
   recargarTodo()
