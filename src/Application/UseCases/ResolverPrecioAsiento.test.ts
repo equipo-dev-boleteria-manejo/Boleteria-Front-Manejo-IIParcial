@@ -44,6 +44,28 @@ describe('ResolverPrecioAsiento', () => {
     expect(precios.size).toBe(2);
   });
 
+  it('aplica la tarifa base de la frecuencia con el recargo de cada tipo', async () => {
+    const { asientoRepo, seatTypeRepo } = crearRepos();
+    vi.mocked(seatTypeRepo.obtenerTodos).mockResolvedValue([
+      new SeatType('Normal', '#3498db', 10, undefined, true, 99, true),
+      new SeatType('VIP', '#e74c3c', 15, undefined, true, 30),
+    ]);
+    const resolver = new ResolverPrecioAsiento(asientoRepo, seatTypeRepo);
+
+    const precios = await resolver.ejecutar([5, 6], 20);
+
+    // Normal siempre es 0 % aunque el catálogo traiga otro recargo.
+    expect(precios.get(5)).toBe(20);
+    expect(precios.get(6)).toBe(26);
+  });
+
+  it('rechaza una tarifa base de frecuencia inválida', async () => {
+    const { asientoRepo, seatTypeRepo } = crearRepos();
+    const resolver = new ResolverPrecioAsiento(asientoRepo, seatTypeRepo);
+
+    await expect(resolver.ejecutar([5], 0)).rejects.toThrow('tarifa base');
+  });
+
   it('rechaza asientos inexistentes', async () => {
     const { asientoRepo, seatTypeRepo } = crearRepos();
     const resolver = new ResolverPrecioAsiento(asientoRepo, seatTypeRepo);

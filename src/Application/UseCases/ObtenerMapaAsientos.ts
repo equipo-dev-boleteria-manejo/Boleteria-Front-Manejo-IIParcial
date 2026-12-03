@@ -30,6 +30,9 @@ export interface MapaAsientosResultado {
 
 const TARIFA_POR_DEFECTO = 10;
 
+const redondearPrecio = (valor: number): number =>
+  Math.round((Number.isFinite(valor) ? valor : 0) * 100) / 100;
+
 export class ObtenerMapaAsientos {
   constructor(
     private asientoRepo: IAsientoRepository = new SupabaseAsientoRepository(),
@@ -48,9 +51,16 @@ export class ObtenerMapaAsientos {
       this.boletosRepo.obtenerAsientosOcupadosPorRuta(input.rutaId),
     ]);
 
+    // Todos los tipos activos se publican en el mapa, incluido el tipo Normal
+    // (bloqueado): `bloqueado` impide editarlo, no ocultarlo del mapa.
     const preciosPorTipo = tiposAsiento.reduce<Record<string, number>>(
       (mapa, tipo) => {
-        mapa[tipo.nombre] = tipo.precioBase;
+        const hayTarifaDeRuta = Boolean(input.tarifaBase && input.tarifaBase > 0);
+        mapa[tipo.nombre] = hayTarifaDeRuta
+          ? redondearPrecio(
+              input.tarifaBase! * (1 + Number(tipo.recargoPorcentaje ?? 0) / 100),
+            )
+          : tipo.precioBase;
         return mapa;
       },
       {},
