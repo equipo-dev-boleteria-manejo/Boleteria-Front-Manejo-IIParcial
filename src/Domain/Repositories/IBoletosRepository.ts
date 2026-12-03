@@ -22,8 +22,8 @@ export interface BoletoPayload {
   CodigoQr?: string;
   CodigoBarras?: string;
   Estado?: EstadoBoleto | string;
-  SubRutaOrigen?: string;
-  SubRutaDestino?: string;
+  SubRutaOrigen?: string | null;
+  SubRutaDestino?: string | null;
   CreatedAt?: string;
 }
 

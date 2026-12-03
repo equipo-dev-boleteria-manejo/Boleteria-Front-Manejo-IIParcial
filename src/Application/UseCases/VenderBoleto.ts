@@ -42,6 +42,11 @@ export interface VenderBoletoInput {
   paradaPermiteVenta?: boolean;
   metodoPago: string;
   pasajeros: PasajeroVentaInput[];
+  /** Tarifa base de la frecuencia: fuente del precio final con recargos. */
+  costoBaseFrecuencia?: number;
+  /** Tramo elegido cuando la venta no cubre la ruta completa. */
+  subRutaOrigen?: string | null;
+  subRutaDestino?: string | null;
 }
 
 export interface ResultadoVentaBoleto {
@@ -112,9 +117,11 @@ export class VenderBoleto {
       }
     }
 
-    const precios = await this.resolverPrecios.ejecutar(
-      input.pasajeros.map((pasajero) => pasajero.asientoId),
-    );
+    const asientos = input.pasajeros.map((pasajero) => pasajero.asientoId);
+    const precios =
+      input.costoBaseFrecuencia !== undefined
+        ? await this.resolverPrecios.ejecutar(asientos, input.costoBaseFrecuencia)
+        : await this.resolverPrecios.ejecutar(asientos);
 
     const pasajerosTarifados: PasajeroTarifado[] = input.pasajeros.map(
       (pasajero) => {
@@ -209,6 +216,8 @@ export class VenderBoleto {
         PrecioFinal: pasajero.precioFinal,
         CodigoQr: codigoQr,
         CodigoBarras: codigoBarras,
+        SubRutaOrigen: input.subRutaOrigen?.trim() || null,
+        SubRutaDestino: input.subRutaDestino?.trim() || null,
         Estado: EstadoBoleto.EMITIDO,
         CreatedAt: new Date().toISOString(),
       };

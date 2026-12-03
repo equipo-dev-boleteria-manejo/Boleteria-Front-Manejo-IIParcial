@@ -55,6 +55,8 @@ export type ConfirmInput = {
   asientos: number[]; // IDs de los asientos seleccionados
   /** Tarifa de respaldo para flujos heredados. No es la fuente de verdad. */
   precioUnitario?: number;
+  /** Tarifa base de la frecuencia para resolver el precio final con recargos. */
+  costoBaseFrecuencia?: number;
   capturaArchivo?: File | Blob | null;
   metodoPago: MetodoPagoCompra;
   stripeId?: string;
@@ -74,6 +76,9 @@ export type ConfirmInput = {
   usuarioId?: string | number | null;
   /** Un pasajero por asiento, con su propia tarifa y descuento. */
   pasajeros?: PasajeroCompraInput[];
+  /** Tramo elegido cuando la venta no cubre la ruta completa. */
+  subRutaOrigen?: string | null;
+  subRutaDestino?: string | null;
 };
 
 export type DescuentoBoleto = {
@@ -540,7 +545,9 @@ export class ConfirmarCompra {
     const asientos = pasajeros.map((pasajero) => pasajero.asientoId);
 
     if (this.resolverPrecios) {
-      return this.resolverPrecios.ejecutar(asientos);
+      return input.costoBaseFrecuencia !== undefined
+        ? this.resolverPrecios.ejecutar(asientos, input.costoBaseFrecuencia)
+        : this.resolverPrecios.ejecutar(asientos);
     }
 
     const precios = new Map<number, number>();
@@ -596,6 +603,8 @@ export class ConfirmarCompra {
       PrecioFinal: pasajero.descuento.precioFinal,
       CodigoQr: codigoQr,
       CodigoBarras: codigoBarras,
+      SubRutaOrigen: input.subRutaOrigen?.trim() || null,
+      SubRutaDestino: input.subRutaDestino?.trim() || null,
       Estado: estado,
       CreatedAt: new Date().toISOString(),
     };

@@ -111,6 +111,80 @@ describe('VenderBoleto (Caso de Uso)', () => {
     expect(resultado.total).toBe(15.0);
   });
 
+  it('envía la tarifa base de la frecuencia al resolver de precios', async () => {
+    const input: VenderBoletoInput = {
+      usuarioVendedorId: 'oficinista-001',
+      ruta: {
+        id: 1,
+        estado: 'Programada',
+        origen: 'Quito',
+        destinoFinal: 'Guayaquil',
+        esDirecto: true,
+      },
+      ciudadDestinoVenta: 'Guayaquil',
+      metodoPago: 'Efectivo',
+      costoBaseFrecuencia: 25,
+      pasajeros: [
+        {
+          asientoId: 12,
+          nombres: 'María',
+          apellidos: 'López',
+          cedula: '1710000009',
+          fechaNacimiento: '1998-04-12',
+          esMenor: false,
+          esDiscapacitado: false,
+          esTerceraEdad: false,
+          descuentoAplicado: 0,
+          precioFinal: 0.05,
+        },
+      ],
+    };
+
+    await useCase.ejecutar(input);
+
+    expect(mockResolverPrecios.ejecutar).toHaveBeenCalledWith([12], 25);
+  });
+
+  it('guarda la sub-ruta elegida en el payload de cada boleto', async () => {
+    const input: VenderBoletoInput = {
+      usuarioVendedorId: 'oficinista-001',
+      ruta: {
+        id: 1,
+        estado: 'Programada',
+        origen: 'Quito',
+        destinoFinal: 'Guayaquil',
+        esDirecto: true,
+      },
+      ciudadDestinoVenta: 'Guayaquil',
+      metodoPago: 'Efectivo',
+      pasajeros: [
+        {
+          asientoId: 12,
+          nombres: 'María',
+          apellidos: 'López',
+          cedula: '1710000009',
+          fechaNacimiento: '1998-04-12',
+          esMenor: false,
+          esDiscapacitado: false,
+          esTerceraEdad: false,
+          descuentoAplicado: 0,
+          precioFinal: 0.05,
+        },
+      ],
+      subRutaOrigen: 'Latacunga',
+      subRutaDestino: 'Riobamba',
+    };
+
+    await useCase.ejecutar(input);
+
+    const boletos = vi.mocked(mockBoletosRepo.insertarBoletos).mock.calls[0][0];
+    expect(boletos).toHaveLength(1);
+    expect(boletos[0]).toMatchObject({
+      SubRutaOrigen: 'Latacunga',
+      SubRutaDestino: 'Riobamba',
+    });
+  });
+
   it('debe lanzar DomainException si no hay usuario oficinista autenticado', async () => {
     const input: any = {
       usuarioVendedorId: '',
