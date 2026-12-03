@@ -84,7 +84,7 @@ export class LoginUseCase {
     try {
       const usuario = await this.authRepo.obtenerUsuarioActual().catch(() => null);
       if (this.auditRepo && usuario) {
-        this.auditRepo.registrarEvento({
+        await this.auditRepo.registrarEvento({
           accion: 'CIERRE_SESION',
           usuarioId: usuario.id,
           entidadAfectada: 'Usuarios',

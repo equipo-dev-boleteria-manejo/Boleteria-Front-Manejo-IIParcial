@@ -172,7 +172,7 @@ export class SupabasePublicidadesRepository {
     const { data, error } = await supabase
       .from('PublicidadesFrecuencias')
       .select(
-        'Id, CooperativaId, FrecuenciaId, Estado, CreatedAt, Frecuencias(Id, CooperativaId, CiudadOrigen, CiudadDestino, CantonOrigen, CantonDestino, HoraSalida, TarifaBase, PrecioBase, DiasOperacion, EsDirecto, Activa), Cooperativas(Id, Nombre, LogoUrl, Estado)',
+        'Id, CooperativaId, FrecuenciaId, Estado, CreatedAt, Frecuencias(Id, CooperativaId, CiudadOrigen, CiudadDestino, CantonOrigen, CantonDestino, HoraSalida, TarifaBase, DiasOperacion, EsDirecto, Activa), Cooperativas(Id, Nombre, LogoUrl, Estado)',
       )
       .eq('Estado', true)
       .order('CreatedAt', { ascending: false })
