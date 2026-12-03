@@ -182,6 +182,8 @@ describe('operacionStore - hoja de ruta automatizada', () => {
     expect(store.ventaHabilitada(GRUPO, store.sumarDias(FECHA, 9), 1)).toBe(false)
 
     store.cambiarEstadoHoja(hoja.id, 'Guardada')
+    expect(store.ventaHabilitada(GRUPO, FECHA, hoja.celdas[0].frecuenciaId)).toBe(false)
+    expect(store.ventaHabilitada(null, FECHA, null)).toBe(false)
 
     store.cambiarEstadoHoja(hoja.id, 'Publicada')
     expect(store.ventaHabilitada(GRUPO, FECHA, hoja.celdas[0].frecuenciaId)).toBe(true)
