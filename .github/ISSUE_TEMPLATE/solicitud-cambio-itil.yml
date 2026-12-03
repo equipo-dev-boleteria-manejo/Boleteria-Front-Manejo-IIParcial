@@ -1,0 +1,67 @@
+name: Solicitud de Cambio (ITIL / CCB)
+description: Registrar un cambio Normal o Estándar aprobado por el Comité de Control de Cambios (CCB).
+title: "feat(modulo): CHG-XX descripción breve del cambio (CR-2026-XXXX)"
+labels: ["feat"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Utilice esta plantilla para registrar cualquier cambio funcional o evolutivo trazado en el Sistema de Control de Cambios (CCB).
+  - type: input
+    id: ticket-ccb
+    attributes:
+      label: Código de solicitud en Control de Cambios (CCB)
+      description: Identificador exacto registrado en el formulario de control de cambios.
+      placeholder: "CR-2026-XXXX o RFC-2026-XXXX"
+    validations:
+      required: true
+  - type: input
+    id: codigo-chg
+    attributes:
+      label: Código de cambio y turno de integración
+      placeholder: "Ej: CHG-08 (Orden 03/11)"
+    validations:
+      required: true
+  - type: dropdown
+    id: clase-itil
+    attributes:
+      label: Clasificación ITIL del cambio
+      options:
+        - Normal
+        - Estándar
+        - Emergencia
+    validations:
+      required: true
+  - type: input
+    id: rama
+    attributes:
+      label: Rama de trabajo y rama destino (GitFlow)
+      placeholder: "feature/CHG-XX-descripcion -> develop"
+    validations:
+      required: true
+  - type: textarea
+    id: alcance
+    attributes:
+      label: Descripción y alcance técnico
+      description: Detalle qué cambia, módulos/archivos impactados y dependencias de integración.
+      placeholder: "- Módulos afectados...\n- Dependencias de merge..."
+    validations:
+      required: true
+  - type: textarea
+    id: pruebas
+    attributes:
+      label: Estrategia de pruebas y criterios de aceptación
+      placeholder: "- Pruebas unitarias (Vitest)...\n- Verificación visual / build..."
+    validations:
+      required: true
+  - type: checkboxes
+    id: checklist-scm
+    attributes:
+      label: Lista de verificación SCM / CCB
+      options:
+        - label: La solicitud cuenta con aprobación del Comité CCB (quórum 2/2).
+          required: true
+        - label: El Pull Request respetará el orden de integración y no eliminará la rama tras el merge.
+          required: true
+        - label: Se verificó que no se incluyan archivos sensibles (.env) ni código fuera de alcance.
+          required: true
