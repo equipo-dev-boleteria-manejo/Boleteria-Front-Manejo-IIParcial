@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useChoferRuta } from './useChoferRuta';
 import type { IRutaRepository } from '../../Domain/Repositories/IRutaRepository';
 import type { IAbordajeBoletosRepository } from '../../Domain/Repositories/IAbordajeBoletosRepository';
+import type { IBusRepository } from '../../Domain/Repositories/IBusRepository';
+import { Bus } from '../../Domain/Entities/Bus';
 import { Boleto } from '../../Domain/Entities/Boleto';
 import { Ruta } from '../../Domain/Entities/Ruta';
 import { EstadoBoleto, EstadoRuta } from '../../Domain/Constants/EstadosSistema';
@@ -9,6 +11,7 @@ import { EstadoBoleto, EstadoRuta } from '../../Domain/Constants/EstadosSistema'
 describe('useChoferRuta Composable', () => {
   let mockRutaRepo: IRutaRepository;
   let mockBoletosRepo: IAbordajeBoletosRepository;
+  let mockBusRepo: IBusRepository;
 
   beforeEach(() => {
     mockRutaRepo = {
@@ -26,6 +29,19 @@ describe('useChoferRuta Composable', () => {
     mockBoletosRepo = {
       obtenerPorCodigo: vi.fn(),
       marcarAbordado: vi.fn(),
+    };
+
+    mockBusRepo = {
+      obtenerTodos: vi.fn(),
+      obtenerPorCooperativa: vi.fn().mockResolvedValue([]),
+      obtenerDisponiblesParaOperar: vi.fn(),
+      obtenerPorId: vi.fn(),
+      obtenerPorPlaca: vi.fn(),
+      obtenerPorNumero: vi.fn(),
+      crear: vi.fn(),
+      actualizar: vi.fn(),
+      cambiarEstado: vi.fn(),
+      eliminarLogico: vi.fn(),
     };
   });
 
@@ -204,5 +220,64 @@ describe('useChoferRuta Composable', () => {
     await composable.cargarRutaChofer('chofer-1', '2026-12-01');
 
     expect(mockRutaRepo.obtenerPorChoferYFecha).toHaveBeenCalledWith('chofer-1', '2026-12-01');
+  });
+
+  describe('cargarRutaOperativa (ayudante)', () => {
+    it('carga la ruta en curso de un bus de la cooperativa y descarta las ajenas', async () => {
+      const busPropio = new Bus(3, 'DEMO-01', 'TST-001', 40);
+      busPropio.id = 10;
+      const busAjeno = new Bus(9, 'OTRA-01', 'OTR-001', 40);
+      busAjeno.id = 20;
+
+      const programada = new Ruta(1, 10, '2026-06-01', EstadoRuta.PROGRAMADA);
+      programada.id = 1;
+      const enCurso = new Ruta(2, 10, '2026-06-01', EstadoRuta.EN_CURSO);
+      enCurso.id = 2;
+      const deOtraCooperativa = new Ruta(3, 20, '2026-06-01', EstadoRuta.EN_CURSO);
+      deOtraCooperativa.id = 3;
+
+      vi.mocked(mockBusRepo.obtenerPorCooperativa).mockResolvedValue([busPropio]);
+      vi.mocked(mockRutaRepo.obtenerTodas).mockResolvedValue([
+        deOtraCooperativa,
+        programada,
+        enCurso,
+      ]);
+
+      const composable = useChoferRuta(mockRutaRepo, mockBoletosRepo, mockBusRepo);
+      const activa = await composable.cargarRutaOperativa(3, '2026-06-01');
+
+      expect(mockRutaRepo.obtenerTodas).toHaveBeenCalledWith({ fecha: '2026-06-01' });
+      expect(mockBusRepo.obtenerPorCooperativa).toHaveBeenCalledWith(3);
+      expect(activa?.id).toBe(2);
+      expect(composable.rutaEnCurso.value).toBe(true);
+    });
+
+    it('usa la fecha local cuando no se indica una fecha', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(2026, 10, 10, 23, 30));
+      try {
+        vi.mocked(mockRutaRepo.obtenerTodas).mockResolvedValue([]);
+        vi.mocked(mockBusRepo.obtenerPorCooperativa).mockResolvedValue([]);
+        const composable = useChoferRuta(mockRutaRepo, mockBoletosRepo, mockBusRepo);
+
+        await composable.cargarRutaOperativa(3);
+
+        expect(mockRutaRepo.obtenerTodas).toHaveBeenCalledWith({ fecha: '2026-11-10' });
+        expect(composable.rutaActual.value).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('registra el error y deja la ruta vacía si falla la consulta', async () => {
+      vi.mocked(mockRutaRepo.obtenerTodas).mockRejectedValue(new Error('RLS'));
+      vi.mocked(mockBusRepo.obtenerPorCooperativa).mockResolvedValue([]);
+      const composable = useChoferRuta(mockRutaRepo, mockBoletosRepo, mockBusRepo);
+
+      await expect(composable.cargarRutaOperativa(3)).rejects.toThrow('RLS');
+
+      expect(composable.error.value).toBeTruthy();
+      expect(composable.loading.value).toBe(false);
+    });
   });
 });

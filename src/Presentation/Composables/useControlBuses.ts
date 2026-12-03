@@ -35,6 +35,10 @@ export interface UseControlBusesOptions {
   dependencies?: Partial<UseControlBusesDependencies>;
 }
 
+function mensajeError(error: unknown, porDefecto: string): string {
+  return error instanceof Error && error.message ? error.message : porDefecto;
+}
+
 function crearDependenciasPorDefecto(): UseControlBusesDependencies {
   const busRepo = new SupabaseBusRepository();
 
@@ -70,8 +74,8 @@ export function useControlBuses(options: UseControlBusesOptions = {}) {
     try {
       buses.value = await obtenerBusesDisponibles.ejecutar(cooperativaId);
       return buses.value;
-    } catch (err: any) {
-      error.value = err.message || 'No se pudieron obtener los buses activos.';
+    } catch (err) {
+      error.value = mensajeError(err, 'No se pudieron obtener los buses activos.');
       buses.value = [];
       return [];
     } finally {
@@ -88,8 +92,8 @@ export function useControlBuses(options: UseControlBusesOptions = {}) {
       const busCreado = await crearBusUseCase.ejecutar(input);
       success.value = `Bus ${busCreado.numero} creado correctamente.`;
       return busCreado;
-    } catch (err: any) {
-      error.value = err.message || 'No se pudo crear el bus.';
+    } catch (err) {
+      error.value = mensajeError(err, 'No se pudo crear el bus.');
       return null;
     } finally {
       loading.value = false;
@@ -113,8 +117,8 @@ export function useControlBuses(options: UseControlBusesOptions = {}) {
       });
       success.value = response.mensaje;
       return response;
-    } catch (err: any) {
-      error.value = err.message || 'No se pudo reactivar el bus.';
+    } catch (err) {
+      error.value = mensajeError(err, 'No se pudo reactivar el bus.');
       return null;
     } finally {
       loading.value = false;
@@ -130,8 +134,8 @@ export function useControlBuses(options: UseControlBusesOptions = {}) {
       const bus = await activarBusUseCase.ejecutar(busId);
       success.value = `Bus ${bus.numero} activado correctamente.`;
       return bus;
-    } catch (err: any) {
-      error.value = err.message || 'No se pudo activar el bus.';
+    } catch (err) {
+      error.value = mensajeError(err, 'No se pudo activar el bus.');
       return null;
     } finally {
       loading.value = false;
@@ -147,8 +151,8 @@ export function useControlBuses(options: UseControlBusesOptions = {}) {
       const bus = await desactivarBusUseCase.ejecutar(busId);
       success.value = `Bus ${bus.numero} desactivado correctamente.`;
       return bus;
-    } catch (err: any) {
-      error.value = err.message || 'No se pudo desactivar el bus.';
+    } catch (err) {
+      error.value = mensajeError(err, 'No se pudo desactivar el bus.');
       return null;
     } finally {
       loading.value = false;

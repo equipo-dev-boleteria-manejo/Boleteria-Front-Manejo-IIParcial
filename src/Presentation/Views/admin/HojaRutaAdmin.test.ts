@@ -2,12 +2,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, ref, shallowRef } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
 import HojaRutaAdmin from './HojaRutaAdmin.vue';
 import { HojaRuta } from '../../../Domain/Entities/HojaRuta';
 import { Ruta } from '../../../Domain/Entities/Ruta';
 import { Bus } from '../../../Domain/Entities/Bus';
 import { Frecuencia, ParadaIntermedia } from '../../../Domain/Entities/Frecuencia';
 import { EstadoHojaRuta, EstadoRuta } from '../../../Domain/Constants/EstadosSistema';
+import { fechaLocalISO, sumarDias } from '../../../utils/fechaLocal';
 
 const mocks = vi.hoisted(() => ({
   hoja: {} as Record<string, unknown>,
@@ -79,7 +81,11 @@ function configurar({ hojas = [], loading = false, error = null }: Opciones = {}
 }
 
 async function montar() {
-  const wrapper = mount(HojaRutaAdmin, { global: { stubs: { teleport: true } } });
+  const pinia = createPinia();
+  setActivePinia(pinia);
+  const wrapper = mount(HojaRutaAdmin, {
+    global: { plugins: [pinia], stubs: { teleport: true } },
+  });
   await flushPromises();
   return wrapper;
 }
@@ -229,24 +235,23 @@ describe('HojaRutaAdmin', () => {
       const wrapper = await montar();
       fn('cargarPorFecha').mockClear();
 
-      await wrapper.find('#fecha-filtro-hoja').setValue('2026-12-01');
+      // Una fecha distinta de la de hoy (el valor inicial), para que el cambio se detecte.
+      const otraFecha = sumarDias(fechaLocalISO(), 1);
+      await wrapper.find('#fecha-filtro-hoja').setValue(otraFecha);
       await flushPromises();
 
-      expect(fn('cargarPorFecha')).toHaveBeenCalledWith('2026-12-01');
+      expect(fn('cargarPorFecha')).toHaveBeenCalledWith(otraFecha);
     });
   });
 
   describe('acciones sobre la hoja y sus trayectos', () => {
-    it('iniciar operación de una hoja en borrador: confirma, ejecuta y notifica', async () => {
+    it('el administrador no puede iniciar la operación: esa acción es solo del chofer', async () => {
       configurar({ hojas: [crearHoja(5, EstadoHojaRuta.BORRADOR)] });
-      mocks.feedback.confirm.mockResolvedValue(true);
       const wrapper = await montar();
 
-      await wrapper.find('[aria-label="Iniciar la operación de la hoja 5"]').trigger('click');
-      await flushPromises();
-
-      expect(fn('iniciarHoja')).toHaveBeenCalledWith(5, expect.any(String));
-      expect(mocks.feedback.showSuccess).toHaveBeenCalledWith('La hoja de ruta fue emitida y está activa.');
+      expect(wrapper.find('[aria-label="Iniciar la operación de la hoja 5"]').exists()).toBe(false);
+      expect(wrapper.text()).not.toContain('Iniciar operación');
+      expect(fn('iniciarHoja')).not.toHaveBeenCalled();
     });
 
     it('cancelar hoja usa una confirmación válida y avisa con advertencia; si se rechaza no hace nada', async () => {
@@ -275,18 +280,23 @@ describe('HojaRutaAdmin', () => {
       expect(wrapper.find('[aria-label^="Iniciar el trayecto"]').exists()).toBe(false);
     });
 
-    it('los botones de cada trayecto funcionan: iniciar confirma, ejecuta y recarga la hoja', async () => {
-      configurar({ hojas: [crearHoja(5, EstadoHojaRuta.EMITIDA, [crearRuta(1, '08:00')])] });
+    it('los trayectos ocultan Iniciar pero conservan finalizar, que confirma y recarga la hoja', async () => {
+      configurar({
+        hojas: [crearHoja(5, EstadoHojaRuta.EMITIDA, [crearRuta(1, '08:00', EstadoRuta.EN_CURSO)])],
+      });
       mocks.feedback.confirm.mockResolvedValue(true);
       const wrapper = await montar();
       fn('cargarPorFecha').mockClear();
 
-      await wrapper.find('[aria-label^="Iniciar el trayecto de las 08:00"]').trigger('click');
+      expect(wrapper.find('[aria-label^="Iniciar el trayecto de las 08:00"]').exists()).toBe(false);
+
+      await wrapper.find('[aria-label^="Finalizar el trayecto de las 08:00"]').trigger('click');
       await flushPromises();
 
-      expect(fn('iniciarViaje', mocks.rutas)).toHaveBeenCalledWith(1);
+      expect(fn('iniciarViaje', mocks.rutas)).not.toHaveBeenCalled();
+      expect(fn('finalizarViaje', mocks.rutas)).toHaveBeenCalledWith(1);
       expect(fn('cargarPorFecha')).toHaveBeenCalledTimes(1);
-      expect(mocks.feedback.showSuccess).toHaveBeenCalledWith('El trayecto quedó En curso.');
+      expect(mocks.feedback.showSuccess).toHaveBeenCalledWith('El trayecto fue finalizado.');
     });
 
     it('cancelar un trayecto avisa con advertencia y un fallo muestra el toast de error', async () => {
