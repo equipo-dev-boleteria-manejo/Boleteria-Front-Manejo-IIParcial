@@ -70,7 +70,7 @@ export class ObtenerDashboardResumen {
           icono: 'dollar-sign',
         }
       );
-    } else if (rolActual === RolUsuario.OFICINISTA) {
+    } else if (rolActual === RolUsuario.OFICINISTA || rolActual === RolUsuario.ENCARGADO) {
       tipoDashboard = 'cooperativa';
       mensajeRol = 'Módulo Operativo de Boletería y Ventas';
       kpis.push(
@@ -93,7 +93,7 @@ export class ObtenerDashboardResumen {
           icono: 'clock',
         }
       );
-    } else if (rolActual === RolUsuario.CHOFER) {
+    } else if (rolActual === RolUsuario.CHOFER || rolActual === RolUsuario.AYUDANTE) {
       tipoDashboard = 'chofer';
       mensajeRol = 'Panel de Turnos y Hojas de Ruta del Conductor';
       kpis.push(

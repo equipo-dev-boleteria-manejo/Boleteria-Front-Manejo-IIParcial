@@ -97,7 +97,7 @@ export function useAuth(
     globalError.value = '';
     mensajeExito.value = '';
 
-    const emailOk = validateEmail();
+    const emailOk = await validateEmail();
     const passOk = validatePassword();
 
     let formValido = emailOk && passOk;
@@ -105,7 +105,7 @@ export function useAuth(
     if (isRegistering.value) {
       const nomOk = validateNombres();
       const apeOk = validateApellidos();
-      const cedOk = validateCedula();
+      const cedOk = await validateCedula();
       formValido = formValido && nomOk && apeOk && cedOk;
     }
 

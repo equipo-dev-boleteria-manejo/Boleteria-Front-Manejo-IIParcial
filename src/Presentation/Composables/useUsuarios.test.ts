@@ -34,6 +34,16 @@ describe('useUsuarios Composable - Pruebas Unitarias y de Reactividad', () => {
   );
   mockUsuario2.id = 'usr-2';
 
+  const mockAdminCooperativa = new Usuario(
+    'cooperativa.demo@boleteria-demo.com',
+    new Cedula('1712345683'),
+    'Carmen',
+    'Cooperativa Demo',
+    RolUsuario.ADMIN,
+    true
+  );
+  mockAdminCooperativa.id = 'usr-coop';
+
   beforeEach(() => {
     mockGetUsuarios = {
       execute: vi.fn().mockResolvedValue([mockUsuario1, mockUsuario2]),
@@ -86,6 +96,26 @@ describe('useUsuarios Composable - Pruebas Unitarias y de Reactividad', () => {
     expect(composable.usuarios.value[0].nombres).toBe('Gisselle');
     expect(composable.loading.value).toBe(false);
     expect(composable.error.value).toBeNull();
+  });
+
+  it('oculta al superadmin de la lista visible y de los filtros cuando se solicita', async () => {
+    const composable = useUsuarios(
+      mockGetUsuarios,
+      mockCrearUsuario,
+      mockActualizarUsuario,
+      mockDesactivarUsuario,
+      true
+    );
+
+    await composable.cargarUsuarios();
+
+    expect(composable.usuarios.value).toHaveLength(2);
+    expect(composable.usuariosVisibles.value.map((u) => u.email)).toEqual([
+      'chofer@transporte.ec',
+    ]);
+    expect(composable.usuariosFiltrados.value).toHaveLength(1);
+    expect(composable.totalUsuarios.value).toBe(1);
+    expect(composable.usuariosPaginados.value).toHaveLength(1);
   });
 
   it('expone únicamente choferes activos con UUID para asignaciones de rutas', async () => {
@@ -218,5 +248,66 @@ describe('useUsuarios Composable - Pruebas Unitarias y de Reactividad', () => {
     expect(mockDesactivarUsuario.ejecutar).toHaveBeenCalledWith('usr-1');
     expect(mockGetUsuarios.ejecutar).toHaveBeenCalled();
     expect(composable.mensajeExito.value).toContain('dado de baja');
+  });
+
+  it('el administrador de cooperativa no puede editarse ni darse de baja a sí mismo', async () => {
+    vi.mocked(mockGetUsuarios.ejecutar).mockResolvedValue([
+      mockAdminCooperativa,
+      mockUsuario2,
+    ]);
+    const composable = useUsuarios(
+      mockGetUsuarios,
+      mockCrearUsuario,
+      mockActualizarUsuario,
+      mockDesactivarUsuario,
+      false,
+      {
+        emailSesion: 'COOPERATIVA.DEMO@BOLETERIA-DEMO.COM',
+        esSuper: false,
+      }
+    );
+    await composable.cargarUsuarios();
+
+    expect(composable.esIntocable(mockAdminCooperativa)).toBe(true);
+    expect(composable.esIntocable(mockUsuario2)).toBe(false);
+
+    await expect(
+      composable.actualizar({
+        id: 'usr-coop',
+        nombres: 'Carmen Modificada',
+        apellidos: 'Cooperativa Demo',
+        rol: RolUsuario.ADMIN,
+      })
+    ).rejects.toThrow(/Solo el Superadministrador/);
+    expect(mockActualizarUsuario.ejecutar).not.toHaveBeenCalled();
+
+    await composable.desactivar('usr-coop');
+    expect(mockDesactivarUsuario.ejecutar).not.toHaveBeenCalled();
+    expect(composable.error.value).toContain('Solo el Superadministrador');
+
+    await composable.toggleActivo(mockAdminCooperativa);
+    expect(mockActualizarUsuario.ejecutar).not.toHaveBeenCalled();
+  });
+
+  it('el superadmin sí puede editar al administrador de cooperativa', async () => {
+    vi.mocked(mockGetUsuarios.ejecutar).mockResolvedValue([mockAdminCooperativa]);
+    const composable = useUsuarios(
+      mockGetUsuarios,
+      mockCrearUsuario,
+      mockActualizarUsuario,
+      mockDesactivarUsuario,
+      false,
+      { emailSesion: 'admin.demo@boleteria-demo.com', esSuper: true }
+    );
+    await composable.cargarUsuarios();
+
+    expect(composable.esIntocable(mockAdminCooperativa)).toBe(false);
+    await composable.actualizar({
+      id: 'usr-coop',
+      nombres: 'Carmen',
+      apellidos: 'Cooperativa Demo',
+      rol: RolUsuario.ADMIN,
+    });
+    expect(mockActualizarUsuario.ejecutar).toHaveBeenCalled();
   });
 });

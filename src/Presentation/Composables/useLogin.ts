@@ -18,7 +18,7 @@ export function useLogin(useCase: LoginUseCase = defaultLoginUseCase) {
   const sesion = ref<SesionAuth | null>(null);
 
   const isAuthenticated = computed(() => !!sesion.value);
-  const user = computed<Usuario | null>(() => sesion.value?.usuario ?? null);
+  const user = computed(() => (sesion.value?.usuario ?? null) as Usuario | null);
 
   /**
    * Inicia sesión invocando el caso de uso y actualizando el estado reactivo.

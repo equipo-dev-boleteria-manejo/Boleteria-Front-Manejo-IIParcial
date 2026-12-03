@@ -70,6 +70,7 @@ export const RolUsuario = {
   ADMIN: 'admin',
   ENCARGADO: 'encargado',
   OFICINISTA: 'oficinista',
+  AYUDANTE: 'ayudante',
   CHOFER: 'chofer',
   CLIENTE: 'cliente',
 } as const

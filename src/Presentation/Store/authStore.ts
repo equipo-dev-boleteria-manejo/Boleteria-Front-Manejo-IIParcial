@@ -3,6 +3,8 @@ import { ref, computed } from 'vue';
 import { loginUseCase } from '../../Application/UseCases/Login';
 import type { Usuario } from '../../Domain/Entities/Usuario';
 import { RolUsuario } from '../../Domain/Constants/EstadosSistema';
+import { supabase } from '../../Infrastructure/Api/supabaseClient';
+import { supabaseConfigurado } from '../Utils/configuracion';
 
 export interface UserProfile {
   id: string;
@@ -13,9 +15,41 @@ export interface UserProfile {
   rol?: RolUsuario | string;
   cedula?: string;
   cooperativaId?: number | null;
+  telefono?: string;
+  fotoUrl?: string;
 }
 
 const STORAGE_KEY = 'boleteria_auth_user_profile';
+const PERFIL_LOCAL_KEY = 'boleteria_perfiles_locales';
+
+interface DatosPerfilLocal {
+  telefono?: string;
+  fotoUrl?: string;
+}
+
+function leerPerfilesLocales(): Record<string, DatosPerfilLocal> {
+  if (typeof window === 'undefined' || !window.localStorage) return {};
+  try {
+    const crudo = window.localStorage.getItem(PERFIL_LOCAL_KEY);
+    const parseado = crudo ? JSON.parse(crudo) : {};
+    return parseado && typeof parseado === 'object' ? parseado : {};
+  } catch {
+    return {};
+  }
+}
+
+function guardarPerfilesLocales(datos: Record<string, DatosPerfilLocal>): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(PERFIL_LOCAL_KEY, JSON.stringify(datos));
+  } catch {
+    // Cuota excedida o almacenamiento deshabilitado: el perfil sigue vivo en memoria.
+  }
+}
+
+function clavePerfil(perfil: Pick<UserProfile, 'id' | 'email'>): string {
+  return perfil.id || perfil.email || 'invitado';
+}
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<UserProfile | null>(null);
@@ -27,7 +61,7 @@ export const useAuthStore = defineStore('auth', () => {
   const role = computed(() => user.value?.rol || RolUsuario.CLIENTE);
 
   const mapUsuarioToProfile = (usuario: Usuario): UserProfile => {
-    return {
+    const perfil: UserProfile = {
       id: usuario.id || '',
       email: usuario.email,
       nombre: usuario.nombreCompleto,
@@ -37,6 +71,56 @@ export const useAuthStore = defineStore('auth', () => {
       cedula: usuario.cedula?.valor,
       cooperativaId: usuario.cooperativaId,
     };
+    const local = leerPerfilesLocales()[clavePerfil(perfil)];
+    return local ? { ...perfil, ...local } : perfil;
+  };
+
+  async function persistirPerfilEnSupabase(perfil: UserProfile): Promise<void> {
+    if (!supabaseConfigurado || !perfil.id) return;
+    const { error: updateError } = await supabase
+      .from('Usuarios')
+      .update({
+        Telefono: perfil.telefono ?? null,
+        FotoUrl: perfil.fotoUrl ?? null,
+      })
+      .eq('Id', perfil.id);
+    if (updateError) throw updateError;
+  }
+
+  /**
+   * Actualiza los datos editables del perfil en la sesión activa, conserva
+   * caché local y sincroniza con Supabase. Nunca modifica rol, cédula ni cooperativa.
+   */
+  const actualizarPerfil = (datos: DatosPerfilLocal): UserProfile | null => {
+    if (!user.value) return null;
+
+    const perfil: UserProfile = {
+      ...user.value,
+      telefono: datos.telefono !== undefined ? datos.telefono : user.value.telefono,
+      fotoUrl: datos.fotoUrl !== undefined ? datos.fotoUrl : user.value.fotoUrl,
+    };
+    user.value = perfil;
+
+    const perfiles = leerPerfilesLocales();
+    perfiles[clavePerfil(perfil)] = {
+      telefono: perfil.telefono,
+      fotoUrl: perfil.fotoUrl,
+    };
+    guardarPerfilesLocales(perfiles);
+
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(perfil));
+      } catch {
+        // El perfil en memoria es la fuente de verdad para la sesión.
+      }
+    }
+
+    void persistirPerfilEnSupabase(perfil).catch(() => {
+      // La caché local mantiene el cambio; se puede reintentar al recargar.
+    });
+
+    return perfil;
   };
 
   const login = async (email: string, password: string) => {
@@ -59,13 +143,15 @@ export const useAuthStore = defineStore('auth', () => {
     error.value = '';
     try {
       await loginUseCase.logout();
+    } catch (err: unknown) {
+      error.value = err instanceof Error ? err.message : 'Error al cerrar sesión';
+    } finally {
+      // La sesión local siempre se cierra, aunque Supabase falle, para que el
+      // guard de rutas no devuelva al usuario al panel después de salir.
       user.value = null;
       if (typeof window !== 'undefined' && window.localStorage) {
         localStorage.removeItem(STORAGE_KEY);
       }
-    } catch (err: unknown) {
-      error.value = err instanceof Error ? err.message : 'Error al cerrar sesión';
-    } finally {
       loading.value = false;
     }
   };
@@ -105,5 +191,6 @@ export const useAuthStore = defineStore('auth', () => {
     login,
     logout,
     initializeAuth,
+    actualizarPerfil,
   };
 });
