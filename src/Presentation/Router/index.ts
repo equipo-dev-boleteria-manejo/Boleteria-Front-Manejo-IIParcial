@@ -107,6 +107,14 @@ export const routes: RouteRecordRaw[] = [
     meta: { roles: [...ADMIN, ...OFICINISTA], excluirSuperadmin: true },
   },
   {
+    // Programación diaria de rutas y asignación de chofer. Solo para el
+    // administrador de cooperativa: el oficinista trabaja con Hojas de Ruta.
+    path: '/admin/rutas',
+    name: 'RutasAdmin',
+    component: () => import('../Views/admin/RutasAdmin.vue'),
+    meta: { roles: ADMIN, excluirSuperadmin: true },
+  },
+  {
     path: '/admin/buses',
     name: 'BusesAdmin',
     component: () => import('../Views/admin/BusesAdmin.vue'),
