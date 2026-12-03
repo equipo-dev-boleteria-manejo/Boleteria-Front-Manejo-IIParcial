@@ -1,5 +1,5 @@
 <template>
-  <div class="space-y-4 max-w-7xl mx-auto font-sans">
+  <div class="space-y-6">
     <!-- Tarjetas de Métricas / KPIs -->
     <section class="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Resumen de boletos">
       <MetricCard
@@ -28,12 +28,35 @@
         :value="loading && !boletos.length ? '—' : `$${formatearPrecio(totalGastado)}`"
         icon="💳"
         description="Invertido en pasajes"
-        variant="info"
+        variant="default"
       />
     </section>
 
+    <!-- Estado de error global -->
+    <div
+      v-if="errorCarga"
+      role="alert"
+      aria-live="assertive"
+      class="flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 shadow-sm sm:flex-row sm:items-start sm:justify-between"
+    >
+      <div class="flex items-start gap-2.5">
+        <span class="text-base" aria-hidden="true">⚠️</span>
+        <div>
+          <p class="font-bold">No se pudo completar la operación</p>
+          <p class="mt-0.5 text-xs leading-relaxed">{{ errorCarga }}</p>
+        </div>
+      </div>
+      <button
+        type="button"
+        class="self-start rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-bold text-red-700 transition-colors hover:bg-red-100"
+        @click="errorCarga = null"
+      >
+        Descartar
+      </button>
+    </div>
+
     <!-- Barra de Búsqueda y Filtros Unificada -->
-    <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-center justify-between gap-3">
+    <div class="flex flex-col md:flex-row items-center justify-between gap-3 rounded-2xl border bg-white p-3.5 shadow-xs" :class="vista.borde">
       <div class="w-full md:w-80">
         <SearchInput
           v-model="cedula"
@@ -42,17 +65,9 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5 w-full md:w-auto justify-end">
-        <SelectFilter
-          label="Mostrar:"
-          v-model="registrosPorPagina"
-          :options="[
-            { value: 5, label: '5 filas' },
-            { value: 10, label: '10 filas' },
-            { value: 20, label: '20 filas' },
-          ]"
-        />
+        <PageSizeFilter v-model="pageSize" :options="[5, 10, 20, 50]" />
 
-        <ButtonBase type="submit" :loading="loading" :disabled="loading" @click="buscar">
+        <ButtonBase type="button" :loading="loading" :disabled="loading" :class="vista.boton" @click="buscar">
           <span aria-hidden="true">🔎</span>
           Consultar
         </ButtonBase>
@@ -66,103 +81,120 @@
       usamos automáticamente la cédula de tu perfil.
     </p>
 
-    <!-- Estado 1: CARGANDO -->
-    <div
-      v-if="loading && !boletos.length"
-      class="rounded-2xl bg-white border border-slate-200 p-12 text-center shadow-sm space-y-4"
-      aria-busy="true"
+    <!-- Catálogo de boletos -->
+    <TableBase
+      :columns="columnas"
+      :loading="loading && !boletos.length"
+      :empty="grupos.length === 0"
+      empty-icon="🎫"
+      empty-title="No encontramos boletos"
+      empty-description="Revisa que la cédula sea correcta o realiza una compra en la sección de búsqueda de rutas."
+      aria-label="Historial de boletos"
     >
-      <div class="animate-spin h-8 w-8 text-blue-600 mx-auto">
-        <svg class="w-full h-full" fill="none" viewBox="0 0 24 24">
-          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-        </svg>
-      </div>
-      <p class="text-xs font-bold text-slate-500 uppercase tracking-wider">Buscando tus boletos…</p>
-    </div>
-
-    <!-- Estado 2: VACÍO -->
-    <div
-      v-else-if="!grupos.length"
-      class="rounded-2xl bg-white border border-slate-200 p-16 text-center shadow-sm space-y-3"
-    >
-      <div class="text-4xl text-slate-300">🎫</div>
-      <h3 class="text-base font-black text-slate-800">No encontramos boletos</h3>
-      <p class="text-xs text-slate-500 max-w-sm mx-auto">
-        Revisa que la cédula sea correcta o realiza una compra en la sección de búsqueda de rutas.
-      </p>
-    </div>
-
-    <!-- Estado 3: TABLA DE DATOS -->
-    <div v-else class="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden flex flex-col">
-      <div class="overflow-x-auto">
-        <table class="w-full text-left text-sm border-collapse" aria-label="Historial de boletos">
-          <thead class="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase text-slate-600 tracking-wider">
-            <tr>
-              <th scope="col" class="px-6 py-3.5">Venta</th>
-              <th scope="col" class="px-6 py-3.5">Ruta</th>
-              <th scope="col" class="px-6 py-3.5">Fecha</th>
-              <th scope="col" class="px-6 py-3.5 text-center">Boletos</th>
-              <th scope="col" class="px-6 py-3.5 text-right">Total</th>
-              <th scope="col" class="px-6 py-3.5 text-center">Estado</th>
-              <th scope="col" class="px-6 py-3.5 text-right">Acciones</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100 text-xs text-slate-700 font-medium">
-            <tr
-              v-for="grupo in gruposPaginados"
-              :key="grupo.ventaId"
-              class="hover:bg-blue-50/50 transition-colors"
+      <tr
+        v-for="grupo in gruposPaginados"
+        :key="grupo.ventaId"
+        class="transition-colors hover:bg-slate-50"
+      >
+        <td class="px-6 py-3">
+          <div class="font-bold text-slate-900 text-sm leading-tight">Venta #{{ grupo.ventaId }}</div>
+          <div class="text-slate-400 text-xs">Ruta #{{ grupo.rutaId }}</div>
+        </td>
+        <td class="px-6 py-3">
+          <span class="font-bold text-slate-900">{{ etiquetaRuta(grupo) }}</span>
+        </td>
+        <td class="px-6 py-3 text-slate-500">{{ formatearFechaGrupo(grupo) }}</td>
+        <td class="px-6 py-3 text-center">
+          <span class="inline-flex items-center justify-center rounded-full px-2.5 py-1 text-[11px] font-bold" :class="vista.chip">
+            {{ grupo.boletos.length }}
+          </span>
+        </td>
+        <td class="px-6 py-3 text-right font-black text-slate-900">
+          ${{ formatearPrecio(grupo.total) }}
+        </td>
+        <td class="px-6 py-3 text-center">
+          <span
+            class="inline-block text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full border shadow-2xs"
+            :class="claseEstado(grupo.estado)"
+          >
+            {{ grupo.estado }}
+          </span>
+        </td>
+        <td class="px-6 py-3 text-right">
+          <div class="flex items-center justify-end gap-2">
+            <ActionButton
+              action="primary"
+              label="Comprobante"
+              :aria-label="`Ver comprobante de la venta ${grupo.ventaId}`"
+              @click="abrirComprobante(grupo)"
             >
-              <td class="px-6 py-3">
-                <div class="font-bold text-slate-900 text-sm leading-tight">Venta #{{ grupo.ventaId }}</div>
-                <div class="text-slate-400 text-xs">Ruta #{{ grupo.rutaId }}</div>
-              </td>
-              <td class="px-6 py-3">
-                <span class="font-bold text-slate-900">{{ etiquetaRuta(grupo) }}</span>
-              </td>
-              <td class="px-6 py-3 text-slate-500">{{ formatearFechaGrupo(grupo) }}</td>
-              <td class="px-6 py-3 text-center">
-                <span class="inline-flex items-center justify-center rounded-full bg-blue-50 text-blue-700 px-2.5 py-1 text-[11px] font-bold">
-                  {{ grupo.boletos.length }}
-                </span>
-              </td>
-              <td class="px-6 py-3 text-right font-black text-slate-900">
-                ${{ formatearPrecio(grupo.total) }}
-              </td>
-              <td class="px-6 py-3 text-center">
-                <span
-                  class="inline-block text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full border shadow-2xs"
-                  :class="claseEstado(grupo.estado)"
+              <template #icon>
+                <svg
+                  class="h-3.5 w-3.5"
+                  :class="vista.acentoTexto"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
                 >
-                  {{ grupo.estado }}
-                </span>
-              </td>
-              <td class="px-6 py-3 text-right">
-                <div class="flex items-center justify-end gap-2">
-                  <ButtonBase size="sm" variant="outline" @click="abrirComprobante(grupo)">
-                    <span aria-hidden="true">🧾</span>
-                    Comprobante
-                  </ButtonBase>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                  />
+                </svg>
+              </template>
+            </ActionButton>
+            <ActionButton
+              v-for="(boleto, indiceBoleto) in grupo.boletos"
+              :key="boleto.id ?? `${grupo.ventaId}-${indiceBoleto}`"
+              action="success"
+              label="Descargar"
+              :aria-label="`Descargar boleto del asiento ${boleto.asientoId} de la venta ${grupo.ventaId}`"
+              :loading="descargando === `${grupo.ventaId}-${boleto.asientoId}`"
+              @click="descargarBoleto(grupo, boleto)"
+            >
+              <template #icon>
+                <svg
+                  class="h-3.5 w-3.5 text-emerald-600"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M12 3v12m0 0l4-4m-4 4l-4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"
+                  />
+                </svg>
+              </template>
+            </ActionButton>
+          </div>
+        </td>
+      </tr>
 
-      <PaginationControls
-        :current-page="paginaActual"
-        :total-pages="totalPaginas"
-        :total-items="grupos.length"
-        :items-per-page="registrosPorPagina"
-        :has-prev-page="paginaActual > 1"
-        :has-next-page="paginaActual < totalPaginas"
-        @prev="paginaActual--"
-        @next="paginaActual++"
-        @set-page="(p) => (paginaActual = p)"
-      />
-    </div>
+      <template v-if="grupos.length > 0" #footer>
+        <p>Los boletos se agrupan por venta y se listan del más reciente al más antiguo.</p>
+        <p class="font-semibold text-slate-600">{{ grupos.length }} compras listadas</p>
+      </template>
+
+      <template v-if="totalPages > 1" #pagination>
+        <PaginationControls
+          :current-page="currentPage"
+          :total-pages="totalPages"
+          :total-items="totalItems"
+          :items-per-page="pageSize"
+          :has-prev-page="hasPrevPage"
+          :has-next-page="hasNextPage"
+          @prev="prevPage"
+          @next="nextPage"
+          @set-page="setPage"
+        />
+      </template>
+    </TableBase>
 
     <ComprobanteBoletoModal
       v-model="mostrarComprobante"
@@ -174,20 +206,27 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import ActionButton from '../../Components/ActionButton.vue'
 import ButtonBase from '../../Components/ButtonBase.vue'
 import MetricCard from '../../Components/MetricCard.vue'
+import PageSizeFilter from '../../Components/PageSizeFilter.vue'
 import PaginationControls from '../../Components/PaginationControls.vue'
 import RefreshButton from '../../Components/RefreshButton.vue'
 import SearchInput from '../../Components/SearchInput.vue'
-import SelectFilter from '../../Components/SelectFilter.vue'
+import TableBase from '../../Components/TableBase.vue'
 import ComprobanteBoletoModal from '../../Components/ComprobanteBoletoModal.vue'
 import { useAuthStore } from '../../Store/authStore'
-import { useTickets } from '../../Composables/useTickets'
-import { useRutas } from '../../Composables/useRutas'
+import { usePagination } from '../../Composables/usePagination'
 import { useFeedback } from '../../Composables/useFeedback'
+import { useRutas } from '../../Composables/useRutas'
+import { useTickets } from '../../Composables/useTickets'
+import { useVistaTema } from '../../Composables/useVistaTema'
 import type { Boleto } from '../../../Domain/Entities/Boleto'
+import type { IVentaRepository } from '../../../Domain/Repositories/IVentaRepository'
+import { useComprobanteVenta } from '../../Composables/useComprobanteVenta'
 import type { RutaDisponible } from '../../Utils/rutasDisponibles'
 import { construirRutasDisponibles } from '../../Utils/rutasDisponibles'
+import { abrirComprobante as abrirUrlComprobante, descargarBoletoComoHtml } from '../../Utils/descargaBoleto'
 import {
   MENSAJE_SUPABASE_NO_CONFIGURADO,
   obtenerMensajeError,
@@ -214,7 +253,15 @@ interface ContextoComprobanteVista {
   ventaId?: number
 }
 
+const props = defineProps<{
+  /** Repositorio inyectable para resolver la URL del comprobante de una venta. */
+  ventaRepo?: IVentaRepository
+}>()
+
+const { obtenerUrlComprobante } = useComprobanteVenta(props.ventaRepo)
+const vista = useVistaTema()
 const authStore = useAuthStore()
+const { showError } = useFeedback()
 const { boletos, loading, gruposPorVenta, totalBoletos, totalGastado, cargarHistorial } = useTickets()
 const {
   rutas,
@@ -224,14 +271,22 @@ const {
   cargarBuses,
   cargarFrecuencias,
 } = useRutas()
-const { showError } = useFeedback()
 
 const cedula = ref(authStore.user?.cedula ?? '')
 const mostrarComprobante = ref(false)
 const grupoSeleccionado = ref<GrupoBoletos | null>(null)
+const errorCarga = ref<string | null>(null)
+const descargando = ref<string | null>(null)
 
-const paginaActual = ref(1)
-const registrosPorPagina = ref(10)
+const columnas = [
+  { key: 'venta', label: 'Venta' },
+  { key: 'ruta', label: 'Ruta' },
+  { key: 'fecha', label: 'Fecha' },
+  { key: 'boletos', label: 'Boletos', align: 'center' as const },
+  { key: 'total', label: 'Total', align: 'right' as const },
+  { key: 'estado', label: 'Estado', align: 'center' as const },
+  { key: 'acciones', label: 'Acciones', align: 'right' as const },
+]
 
 const rutasPorId = computed(() => {
   const mapa = new Map<number, RutaDisponible>()
@@ -250,14 +305,18 @@ const grupos = computed<GrupoBoletos[]>(() =>
   })),
 )
 
-const totalPaginas = computed(() =>
-  Math.max(1, Math.ceil(grupos.value.length / registrosPorPagina.value)),
-)
-
-const gruposPaginados = computed(() => {
-  const inicio = (paginaActual.value - 1) * registrosPorPagina.value
-  return grupos.value.slice(inicio, inicio + registrosPorPagina.value)
-})
+const {
+  currentPage,
+  pageSize,
+  totalItems,
+  totalPages,
+  paginatedItems: gruposPaginados,
+  hasPrevPage,
+  hasNextPage,
+  prevPage,
+  nextPage,
+  setPage,
+} = usePagination(grupos, { initialPageSize: 10 })
 
 const boletosEmitidos = computed(
   () =>
@@ -296,8 +355,8 @@ const comprobanteContexto = computed<ContextoComprobanteVista | null>(() => {
   }
 })
 
-watch(registrosPorPagina, () => {
-  paginaActual.value = 1
+watch(pageSize, () => {
+  currentPage.value = 1
 })
 
 function formatearPrecio(valor: number): string {
@@ -375,11 +434,11 @@ async function cargarHistorialActual(): Promise<void> {
 
   try {
     await cargarHistorial(valor)
-    paginaActual.value = 1
+    errorCarga.value = null
+    currentPage.value = 1
   } catch (error) {
-    showError(
-      obtenerMensajeError(error, 'No se pudo cargar el historial de boletos.'),
-    )
+    errorCarga.value = obtenerMensajeError(error, 'No se pudo cargar el historial de boletos.')
+    showError(errorCarga.value)
   }
 }
 
@@ -390,6 +449,33 @@ function buscar(): void {
 function abrirComprobante(grupo: GrupoBoletos): void {
   grupoSeleccionado.value = grupo
   mostrarComprobante.value = true
+}
+
+async function descargarBoleto(grupo: GrupoBoletos, boleto: Boleto): Promise<void> {
+  const clave = `${grupo.ventaId}-${boleto.asientoId}`
+  descargando.value = clave
+
+  try {
+    const url = await obtenerUrlComprobante(grupo.ventaId)
+    if (url && abrirUrlComprobante(url)) return
+
+    const pasajero = `${boleto.nombresPasajero ?? ''} ${boleto.apellidosPasajero ?? ''}`.trim()
+    descargarBoletoComoHtml({
+      pasajero: pasajero || 'Pasajero no registrado',
+      cedula: boleto.cedulaPasajero,
+      ruta: etiquetaRuta(grupo),
+      bus: grupo.ruta?.bus?.numero ? `Bus ${grupo.ruta.bus.numero}` : undefined,
+      asiento: boleto.asientoId,
+      fechaHora: [formatearFechaGrupo(grupo), grupo.ruta?.horaSalida]
+        .filter(Boolean)
+        .join(' · '),
+      total: boleto.precioFinal ?? 0,
+      estado: boleto.estado ?? grupo.estado,
+      codigo: boleto.codigoBarras ?? boleto.codigoQr ?? undefined,
+    })
+  } finally {
+    descargando.value = null
+  }
 }
 
 watch(

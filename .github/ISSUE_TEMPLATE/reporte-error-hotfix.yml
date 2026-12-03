@@ -1,0 +1,55 @@
+name: Reporte de Error / Hotfix de Emergencia
+description: Reportar un incidente crítico o defecto que requiere corrección inmediata (hotfix/fix).
+title: "fix(modulo): descripción breve del defecto (CR-2026-XXXX)"
+labels: ["fix"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Utilice esta plantilla para documentar incidentes o defectos técnicos bajo trazabilidad SCM/CCB.
+  - type: input
+    id: ticket-ccb
+    attributes:
+      label: Código de solicitud en Control de Cambios (CCB)
+      placeholder: "CR-2026-XXXX"
+    validations:
+      required: true
+  - type: dropdown
+    id: severidad
+    attributes:
+      label: Severidad e impacto
+      options:
+        - Crítica (Emergencia / Hotfix hacia main)
+        - Alta (Corrección prioritaria hacia develop)
+        - Media
+        - Baja
+    validations:
+      required: true
+  - type: input
+    id: modulo
+    attributes:
+      label: Módulo o vista afectada
+      placeholder: "Ej: Módulo de Ventas y Boletos (BuscarRutas.vue / EstadosSistema.ts)"
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Pasos para reproducir
+      placeholder: "1. Iniciar sesión como...\n2. Navegar a...\n3. Ejecutar..."
+    validations:
+      required: true
+  - type: textarea
+    id: comportamiento
+    attributes:
+      label: Resultado actual vs. Resultado esperado
+      placeholder: "**Actual:** ...\n**Esperado:** ..."
+    validations:
+      required: true
+  - type: textarea
+    id: backout
+    attributes:
+      label: Criterio de verificación y reversión (Backout)
+      placeholder: "Cómo validar la corrección y cómo revertir en caso de regresión."
+    validations:
+      required: true

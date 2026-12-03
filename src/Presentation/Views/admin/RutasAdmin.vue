@@ -26,7 +26,7 @@
         <SelectFilter id="filtro-estado" v-model="filtroEstado" label="Estado:" :options="OPCIONES_FILTRO_ESTADO_RUTA" />
         <PageSizeFilter v-model="pageSize" />
         <RefreshButton :loading="loading" @click="recargarDatos" />
-        <CreateButton label="Programar ruta" @click="abrirModalHabilitar" />
+        <CreateButton label="Programar ruta" :class="vista.boton" @click="abrirModalHabilitar" />
       </div>
     </div>
 
@@ -55,14 +55,15 @@
         <h3 class="mt-4 text-base font-bold text-slate-800">No pudimos cargar las rutas</h3>
         <p class="mx-auto mt-1 max-w-md text-xs leading-relaxed text-slate-500">{{ error }}</p>
         <div class="mt-4 flex justify-center">
-          <ButtonBase :loading="loading" @click="recargarDatos">Reintentar</ButtonBase>
+          <ButtonBase :loading="loading" :class="vista.boton" @click="recargarDatos">Reintentar</ButtonBase>
         </div>
       </div>
 
       <!-- Vacío (sin rutas o sin coincidencias con los filtros) -->
       <div v-else-if="filasFiltradas.length === 0" class="px-5 py-12 text-center sm:px-6">
         <div
-          class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-2xl"
+          class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl text-2xl"
+          :class="vista.fondo"
           aria-hidden="true"
         >
           🛣️
@@ -79,7 +80,7 @@
         </p>
         <div class="mt-4 flex justify-center">
           <ButtonBase v-if="hayFiltros" variant="secondary" @click="reiniciarFiltros">Restablecer Filtros</ButtonBase>
-          <ButtonBase v-else @click="abrirModalHabilitar">Programar primera ruta</ButtonBase>
+          <ButtonBase v-else :class="vista.boton" @click="abrirModalHabilitar">Programar primera ruta</ButtonBase>
         </div>
       </div>
 
@@ -87,7 +88,7 @@
       <template v-else>
         <div class="flex flex-col gap-2 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <h3 class="text-sm font-bold uppercase tracking-wider text-slate-800">Rutas programadas</h3>
-          <span class="inline-flex w-fit items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-blue-700">
+          <span class="inline-flex w-fit items-center rounded-full px-2.5 py-0.5 text-xs font-bold" :class="[vista.fondo, vista.acentoTexto]">
             {{ totalItems }} {{ totalItems === 1 ? 'ruta' : 'rutas' }}
           </span>
         </div>
@@ -104,7 +105,7 @@
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 font-medium text-slate-700">
-              <tr v-for="fila in rutasPaginadas" :key="fila.ruta.id" class="transition-colors hover:bg-blue-50/50">
+              <tr v-for="fila in rutasPaginadas" :key="fila.ruta.id" class="transition-colors hover:bg-slate-50">
                 <!-- Trayecto y horario -->
                 <td class="px-6 py-3">
                   <div class="font-bold text-slate-900">{{ fila.trayectoEtiqueta }}</div>
@@ -147,7 +148,8 @@
                       :value="choferSeleccionadoPorRuta[fila.ruta.id] ?? ''"
                       :aria-label="`Chofer para la ruta ${fila.ruta.id}`"
                       :disabled="loading || choferesLoading"
-                      class="min-w-0 rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 transition-colors focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
+                      class="min-w-0 rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 transition-colors focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
+                      :class="vista.foco"
                       @change="elegirChofer(fila.ruta.id, ($event.target as HTMLSelectElement).value)"
                     >
                       <option value="" disabled>{{ textoSelectorChofer(fila.ruta.choferId) }}</option>
@@ -183,15 +185,6 @@
                 <!-- Acciones -->
                 <td class="whitespace-nowrap px-6 py-3 text-right">
                   <div class="flex items-center justify-end gap-2">
-                    <ActionButton
-                      v-if="fila.ruta.estado === EstadoRuta.PROGRAMADA"
-                      action="primary"
-                      label="Iniciar viaje"
-                      :disabled="loading || Boolean(motivoInicioBloqueado(fila.ruta.fecha))"
-                      :title="motivoInicioBloqueado(fila.ruta.fecha) || undefined"
-                      :aria-label="`Iniciar el viaje de la ruta ${fila.ruta.id}`"
-                      @click="handleIniciarViaje(fila)"
-                    />
                     <ActionButton
                       v-if="fila.ruta.estado === EstadoRuta.EN_CURSO"
                       action="success"
@@ -260,6 +253,7 @@ import PaginationControls from '../../Components/PaginationControls.vue'
 import RefreshButton from '../../Components/RefreshButton.vue'
 import SearchInput from '../../Components/SearchInput.vue'
 import SelectFilter from '../../Components/SelectFilter.vue'
+import { useVistaTema } from '../../Composables/useVistaTema'
 import { usePagination } from '../../Composables/usePagination'
 import { useRutas } from '../../Composables/useRutas'
 import { useHabilitarRutaDiaria } from '../../Composables/useHabilitarRutaDiaria'
@@ -272,7 +266,6 @@ import {
   etiquetaChofer,
   etiquetaEstadoRuta,
   etiquetaModalidad,
-  motivoInicioBloqueado,
   rutaTieneIncidente,
   textoSelectorChofer,
 } from '../../Composables/presentacionRutas'
@@ -282,6 +275,7 @@ import type { RutaFilaPresentacion } from '../../Composables/useRutas'
 import type { HabilitarRutaInput } from '../../../Application/UseCases/HabilitarRutaDiaria'
 import { mensajeErrorParaUsuario } from '../../Utils/errorMessage'
 
+const vista = useVistaTema()
 const { showSuccess, showError, showWarning, confirm } = useFeedback()
 
 const {
@@ -300,7 +294,6 @@ const {
   cargarRutas,
   cargarBuses,
   cargarFrecuencias,
-  iniciarViaje,
   finalizarViaje,
   cancelarViaje,
   asignarChofer,
@@ -393,30 +386,6 @@ async function handleAsignarChofer(ruta: Ruta) {
     showSuccess('El chofer quedó vinculado a la ruta programada.')
   } catch (err: unknown) {
     showError(mensajeErrorParaUsuario(err, 'Ocurrió un error inesperado al asignar el chofer.'))
-  }
-}
-
-async function handleIniciarViaje({ ruta, busEtiqueta }: RutaFilaPresentacion) {
-  if (!ruta.id) return
-
-  const bloqueo = motivoInicioBloqueado(ruta.fecha)
-  if (bloqueo) {
-    showWarning(bloqueo)
-    return
-  }
-
-  const confirmado = await confirm({
-    title: 'Iniciar viaje',
-    message: `¿Confirmas el inicio del viaje de ${busEtiqueta}?`,
-    type: 'info',
-  })
-  if (!confirmado) return
-
-  try {
-    await iniciarViaje(ruta.id)
-    showSuccess('La unidad salió y la ruta quedó En curso.')
-  } catch (err: unknown) {
-    showError(mensajeErrorParaUsuario(err, 'No se pudo iniciar el viaje.'))
   }
 }
 

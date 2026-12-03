@@ -11,6 +11,7 @@ import {
   type Frecuencia,
   type ParadaIntermedia,
 } from '../../Domain/Entities/Frecuencia';
+import type { ParadaIntermediaDto } from '../../Application/Dtos/CrearFrecuenciaDto';
 
 const ABREVIATURA_DIA: Record<DiaOperacion, string> = {
   Lunes: 'Lun',
@@ -137,6 +138,14 @@ export interface DatosEdicionFrecuencia {
   resolucionAnt: string;
   /** Paradas que ya tiene: una frecuencia con paradas no puede pasar a directa. */
   totalParadas: number;
+  /** Detalle de las paradas intermedias, para cargarlas y editarlas en el modal. */
+  paradas?: ParadaIntermediaDto[];
+  grupoId?: number | null;
+  provinciaOrigen?: string;
+  cantonOrigen?: string;
+  provinciaDestino?: string;
+  cantonDestino?: string;
+  tarifaBase?: number;
 }
 
 /** Guardar como directa una frecuencia que tiene paradas obliga a eliminarlas (una directa no las lleva). */
@@ -160,6 +169,21 @@ export function aDatosEdicion(frecuencia: Frecuencia): DatosEdicionFrecuencia {
     codigoAnt: frecuencia.codigoAnt ?? '',
     resolucionAnt: frecuencia.resolucionAnt ?? '',
     totalParadas: frecuencia.paradas.length,
+    paradas: frecuencia.paradas.map((parada) => ({
+      ciudad: parada.ciudad,
+      orden: parada.orden,
+      minutosDesdeOrigen: parada.minutosDesdeOrigen,
+      permiteVenta: parada.permiteVenta,
+      costoProporcional: parada.costoProporcional,
+    })),
+    // Estos campos son nuevos: solo se exponen cuando la frecuencia los trae,
+    // para no alterar el contrato de quienes precargan el formulario con datos antiguos.
+    ...(frecuencia.grupoId != null ? { grupoId: frecuencia.grupoId } : {}),
+    ...(frecuencia.provinciaOrigen ? { provinciaOrigen: frecuencia.provinciaOrigen } : {}),
+    ...(frecuencia.cantonOrigen ? { cantonOrigen: frecuencia.cantonOrigen } : {}),
+    ...(frecuencia.provinciaDestino ? { provinciaDestino: frecuencia.provinciaDestino } : {}),
+    ...(frecuencia.cantonDestino ? { cantonDestino: frecuencia.cantonDestino } : {}),
+    ...(frecuencia.tarifaBase != null ? { tarifaBase: frecuencia.tarifaBase } : {}),
   };
 }
 
@@ -167,6 +191,25 @@ export function aDatosEdicion(frecuencia: Frecuencia): DatosEdicionFrecuencia {
 export function siguienteOrdenParada(frecuencia: Frecuencia | null): number {
   if (!frecuencia) return 1;
   return frecuencia.paradas.reduce((maximo, parada) => Math.max(maximo, parada.orden), 0) + 1;
+}
+
+/**
+ * Minutos sugeridos para la siguiente parada.
+ *
+ * No hay distancias reales en el catálogo, así que se continua el patrón que
+ * ya lleva la frecuencia: misma separación que las dos últimas paradas (o 60
+ * minutos cuando apenas hay una). El valor llega al formulario como sugerencia
+ * y el usuario puede editarlo libremente.
+ */
+export function minutosSugeridosParada(
+  paradas: readonly Pick<FilaParada, 'minutosDesdeOrigen'>[],
+): number {
+  if (!paradas.length) return 60;
+  const ordenadas = [...paradas].sort((a, b) => a.minutosDesdeOrigen - b.minutosDesdeOrigen);
+  const ultima = ordenadas[ordenadas.length - 1].minutosDesdeOrigen;
+  const anterior = ordenadas.length > 1 ? ordenadas[ordenadas.length - 2].minutosDesdeOrigen : null;
+  const intervalo = anterior === null ? 60 : ultima - anterior;
+  return Math.min(1440, ultima + (intervalo > 0 ? intervalo : 60));
 }
 
 /** Opciones del filtro de estado de la barra de búsqueda. */

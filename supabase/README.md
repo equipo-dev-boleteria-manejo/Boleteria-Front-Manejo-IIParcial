@@ -36,8 +36,29 @@ VITE_STRIPE_PUBLISHABLE_KEY=pk_live_...
 
 ## Base de datos
 
-Ejecuta `supabase/schema.sql` en el SQL Editor. Las migraciones finales son
-idempotentes y agregan:
+Ejecuta `supabase/schema.sql` en el SQL Editor y luego `supabase/rls-policies.sql`.
+El segundo script es imprescindible: con RLS activo y sin políticas, el login
+falla con `[UsuarioException] No se pudo cargar el perfil de usuario asociado a la cuenta`.
+
+Vuelve a ejecutar `rls-policies.sql` cada vez que aparezca
+`new row violates row-level security policy for table "Buses"` (o cualquier otra
+tabla). El script elimina **todas** las políticas anteriores —incluidas las
+`RESTRICTIVE` creadas a mano— y recrea `SELECT/INSERT/UPDATE/DELETE` explícitos
+para `authenticated`, más el `INSERT` de registro para `anon` y la lectura
+pública de catálogos.
+
+Si después de aplicarlo persiste el error, comprueba la sesión y las políticas:
+
+```sql
+SELECT policyname, roles, cmd, permissive, qual, with_check
+FROM pg_policies
+WHERE schemaname = 'public' AND tablename = 'Buses';
+```
+
+En la app, cierra sesión y vuelve a entrar para renovar el JWT; con la sesión
+`anon` solo aplican las políticas de lectura pública.
+
+Las migraciones finales son idempotentes y agregan:
 
 - `Ventas.StripePaymentIntentId` (único por pago).
 - Método de pago `Tarjeta`.

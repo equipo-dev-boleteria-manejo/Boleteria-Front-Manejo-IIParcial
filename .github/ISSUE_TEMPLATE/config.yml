@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Sistema de Control de Cambios (Formularios CCB)
+    url: https://github.com/Gissella19/formularios-de-control-de-cambio-manejo
+    about: Registre primero su solicitud de cambio (CR / RFC) y obtenga aprobación del Comité CCB antes de abrir un Issue técnico.

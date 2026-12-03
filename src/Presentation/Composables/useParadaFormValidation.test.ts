@@ -5,29 +5,33 @@ import { useParadaFormValidation } from './useParadaFormValidation';
 const crear = () => {
   const ordenes = ref<number[]>([1, 2]);
   const sugerido = ref(3);
+  const minutos = ref(180);
   const composable = useParadaFormValidation({
     extremos: () => ['Quito', 'Cuenca'],
     ordenesExistentes: () => ordenes.value,
     ordenSugerido: () => sugerido.value,
+    minutosSugeridos: () => minutos.value,
   });
-  return { ...composable, ordenes, sugerido };
+  return { ...composable, ordenes, sugerido, minutos };
 };
 
 describe('useParadaFormValidation', () => {
-  it('nace con el orden sugerido y sin errores visibles', () => {
+  it('nace con el orden y los minutos sugeridos, y sin errores visibles', () => {
     const { formulario, erroresVisibles } = crear();
 
     expect(formulario.orden).toBe('3');
+    expect(formulario.minutosDesdeOrigen).toBe('180');
     expect(formulario.permiteVenta).toBe(true);
     expect(Object.values(erroresVisibles.value).every((mensaje) => mensaje === '')).toBe(true);
   });
 
-  it('al intentar agregar vacío marca ciudad y minutos como obligatorios', () => {
-    const { validarTodo, erroresVisibles } = crear();
+  it('al intentar agregar sin ciudad marca solo la ciudad, no los minutos sugeridos', () => {
+    const { formulario, validarTodo, erroresVisibles } = crear();
 
     expect(validarTodo()).toBe(false);
     expect(erroresVisibles.value.ciudad).toBe('La ciudad de la parada es obligatoria');
-    expect(erroresVisibles.value.minutosDesdeOrigen).toBe('Los minutos desde el origen son obligatorios');
+    expect(erroresVisibles.value.minutosDesdeOrigen).toBe('');
+    expect(formulario.minutosDesdeOrigen).toBe('180');
     expect(erroresVisibles.value.orden).toBe('');
     expect(erroresVisibles.value.costoProporcional).toBe('');
   });
@@ -63,16 +67,18 @@ describe('useParadaFormValidation', () => {
     });
   });
 
-  it('limpiar() vacía los campos, vuelve a sugerir el orden y oculta los errores', () => {
-    const { formulario, limpiar, validarTodo, erroresVisibles, sugerido } = crear();
+  it('limpiar() vacía los campos, vuelve a sugerir orden y minutos, y oculta los errores', () => {
+    const { formulario, limpiar, validarTodo, erroresVisibles, sugerido, minutos } = crear();
     validarTodo();
     formulario.ciudad = 'Latacunga';
     sugerido.value = 4;
+    minutos.value = 240;
 
     limpiar();
 
     expect(formulario.ciudad).toBe('');
     expect(formulario.orden).toBe('4');
+    expect(formulario.minutosDesdeOrigen).toBe('240');
     expect(Object.values(erroresVisibles.value).every((mensaje) => mensaje === '')).toBe(true);
   });
 
@@ -85,6 +91,21 @@ describe('useParadaFormValidation', () => {
     expect(formulario.orden).toBe('5');
     expect(erroresVisibles.value.ciudad).not.toBe('');
     expect(erroresVisibles.value.orden).toBe('');
+  });
+
+  it('sugerirMinutos() rellena sin marcar error y respeta un valor escrito a mano', () => {
+    const { formulario, sugerirMinutos, erroresVisibles } = crear();
+
+    sugerirMinutos(240);
+
+    expect(formulario.minutosDesdeOrigen).toBe('240');
+    expect(erroresVisibles.value.minutosDesdeOrigen).toBe('');
+
+    formulario.minutosDesdeOrigen = '90';
+    sugerirMinutos(300);
+
+    expect(formulario.minutosDesdeOrigen).toBe('90');
+    expect(erroresVisibles.value.minutosDesdeOrigen).toBe('');
   });
 
   const paradaExistente = {

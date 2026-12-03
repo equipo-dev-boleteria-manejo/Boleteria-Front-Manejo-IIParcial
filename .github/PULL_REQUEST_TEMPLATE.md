@@ -1,29 +1,29 @@
-cat << 'EOF' > .github/PULL_REQUEST_TEMPLATE.md
-## 📋 Descripción del Cambio
+## Descripción del Cambio
 <!-- Describe de forma clara y concisa los cambios introducidos en este PR -->
 - 
 
-## 🔗 Issue Relacionado
-<!-- Si este PR resuelve un issue, descomenta la siguiente línea y pon el número -->
-<!-- Closes #00 -->
+## Trazabilidad de Control de Cambios (SCM / CCB)
+- **Código de ticket CCB:** `CR-2026-XXXX` / `RFC-2026-XXXX`
+- **Código de cambio ITIL y turno:** `CHG-XX` (Orden `XX/11`)
+- **Clase ITIL:** `Normal` / `Estándar` / `Emergencia`
+- **Issue relacionado:** `Closes #00`
 
-## 🛠️ Tipo de Cambio
-<!-- Marca con una [x] la opción que corresponda -->
-- [ ] 🚀 Nueva funcionalidad (`feat`)
-- [ ] 🐛 Corrección de error (`fix`)
-- [ ] 📚 Documentación (`docs`)
-- [ ] 💅 Formato / Estilos (`style`)
-- [ ] ♻️ Refactorización (`refactor`)
-- [ ] ⚙️ Mantenimiento / Tarea (`chore`)
+## Tipo de Cambio
+<!-- Marca con una [x] la opción que corresponda y aplica la etiqueta correspondiente en GitHub -->
+- [ ] Nueva funcionalidad (`feat` -> `develop`)
+- [ ] Corrección de error (`fix` -> `develop`)
+- [ ] Corrección urgente en producción (`hotfix` -> `main` + back-merge a `develop`)
+- [ ] Preparación de lanzamiento (`release` -> `main` + tag SemVer)
+- [ ] Documentación (`docs`)
+- [ ] Refactorización (`refactor`)
 
-## ✅ Lista de Verificación (Checklist)
+## Lista de Verificación (Checklist)
 <!-- Verifica que tu PR cumpla con lo siguiente antes de solicitar revisión -->
-- [ ] He probado mis cambios localmente y no generan errores en la consola.
-- [ ] Mi código sigue los [Estándares de Codificación delineados en CONTRIBUTING.md](../CONTRIBUTING.md).
-- [ ] He utilizado Conventional Commits para nombrar mis commits.
-- [ ] He revisado mi propio código antes de enviar este PR.
-- [ ] Los nombres de mis variables y funciones son descriptivos y claros.
+- [ ] El ticket cuenta con aprobación del Comité CCB (quórum 2/2) y planes de Rollout/Backout definidos.
+- [ ] Se aplicaron las etiquetas obligatorias (`feat`/`fix`/`hotfix`/`release`, clase ITIL y `aprobado-ccb`).
+- [ ] He probado mis cambios localmente (build y pruebas unitarias) sin errores ni fugas de `.env`.
+- [ ] Mi código sigue los estándares definidos en [CONTRIBUTING.md](../CONTRIBUTING.md) y utiliza Conventional Commits.
+- [ ] Se respetará el orden de integración en `develop` y **no se eliminará la rama** tras el merge.
 
-## 📸 Capturas de pantalla (si aplica)
-<!-- Si el cambio es visual (HTML/CSS), agrega capturas de pantalla o un GIF mostrando el funcionamiento -->
-EOF
+## Capturas de pantalla o evidencia de pruebas (si aplica)
+<!-- Adjunta capturas visuales o resultado de Vitest / build -->

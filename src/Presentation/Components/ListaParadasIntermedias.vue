@@ -131,18 +131,23 @@
           :disabled="loading"
           :error="erroresVisibles.orden"
         />
-        <InputBase
-          id="parada-minutos"
-          v-model="formulario.minutosDesdeOrigen"
-          label="Minutos desde origen"
-          type="number"
-          min="0"
-          step="1"
-          placeholder="Ej. 120"
-          required
-          :disabled="loading"
-          :error="erroresVisibles.minutosDesdeOrigen"
-        />
+        <div>
+          <InputBase
+            id="parada-minutos"
+            v-model="formulario.minutosDesdeOrigen"
+            label="Minutos desde origen"
+            type="number"
+            min="0"
+            step="1"
+            placeholder="Ej. 120"
+            required
+            :disabled="loading"
+            :error="erroresVisibles.minutosDesdeOrigen"
+          />
+          <p class="mt-1 text-[10px] font-semibold text-slate-500">
+            Sugerencia automática: {{ minutosSugeridos }} min · puedes editarla.
+          </p>
+        </div>
         <InputBase
           id="parada-costo"
           v-model="formulario.costoProporcional"
@@ -197,6 +202,7 @@ interface Props {
   /** Origen y destino de la frecuencia: no pueden repetirse como parada intermedia. */
   extremos?: readonly string[]
   ordenSugerido?: number
+  minutosSugeridos?: number
   loading?: boolean
   error?: string | null
 }
@@ -204,6 +210,7 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   extremos: () => [],
   ordenSugerido: 1,
+  minutosSugeridos: 60,
   loading: false,
   error: null,
 })
@@ -241,11 +248,13 @@ const {
   limpiar,
   cargar,
   sugerirOrden,
+  sugerirMinutos,
   aDto,
 } = useParadaFormValidation({
     extremos: () => props.extremos,
     ordenesExistentes: () => props.paradas.map((parada) => parada.orden),
     ordenSugerido: () => props.ordenSugerido,
+    minutosSugeridos: () => props.minutosSugeridos,
   })
 
 let enviando = false
@@ -273,8 +282,9 @@ watch(
   },
 )
 
-// El orden sugerido cambia cuando la lista se actualiza (agregar o eliminar una parada).
+// El orden y los minutos sugeridos cambian cuando la lista se actualiza.
 watch(() => props.ordenSugerido, sugerirOrden)
+watch(() => props.minutosSugeridos, sugerirMinutos)
 
 // Al terminar de guardar sin error se limpia el formulario; si falló, se conservan los datos.
 watch(

@@ -51,6 +51,12 @@ export class Frecuencia {
   public id?: number;
   public codigoAnt?: string;
   public resolucionAnt?: string;
+  public grupoId?: number | null;
+  public provinciaOrigen?: string;
+  public cantonOrigen?: string;
+  public provinciaDestino?: string;
+  public cantonDestino?: string;
+  public tarifaBase?: number;
   public createdAt?: Date;
   private _paradas: ParadaIntermedia[] = [];
 
@@ -92,11 +98,29 @@ export class Frecuencia {
   }
 
   /**
-   * Una frecuencia con paradas (no directa) que no tiene ninguna está incompleta:
-   * no debe operar hasta que se le agregue al menos una.
+   * Las paradas quedan "configuradas en orden" cuando hay al menos una y cumplen
+   * las invariantes: orden único, tiempos que no retroceden y ninguna parada en
+   * los extremos de la ruta. Es la condición que permite operar un servicio con
+   * paradas (ver la regla E4 de activación automática).
+   */
+  paradasConfiguradasEnOrden(): boolean {
+    return this._paradas.length > 0 && this.paradasSonValidas();
+  }
+
+  /**
+   * Una frecuencia directa siempre puede operar; una que lleva paradas solo
+   * cuando ya las tiene configuradas en orden.
+   */
+  puedeOperar(): boolean {
+    return this.esDirecto || this.paradasConfiguradasEnOrden();
+  }
+
+  /**
+   * Incompleta = no puede operar todavía (servicio con paradas sin configurar).
+   * Se usa tanto para el aviso de la UI como para impedir la activación manual.
    */
   estaIncompleta(): boolean {
-    return !this.esDirecto && this._paradas.length === 0;
+    return !this.puedeOperar();
   }
 
   /**

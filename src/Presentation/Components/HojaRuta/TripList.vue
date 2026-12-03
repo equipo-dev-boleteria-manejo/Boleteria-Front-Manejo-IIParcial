@@ -71,7 +71,7 @@
         <td v-if="!readonly" class="px-6 py-3 text-right whitespace-nowrap">
           <div class="flex items-center justify-end gap-2">
             <ActionButton
-              v-if="fila.puedeIniciar"
+              v-if="fila.puedeIniciar && !ocultarInicio"
               action="primary"
               label="Iniciar"
               :disabled="Boolean(fila.iniciarBloqueadoPor)"
@@ -118,6 +118,8 @@ interface Props {
   loading?: boolean
   error?: string | null
   readonly?: boolean
+  /** El inicio de viajes es exclusivo del chofer desde Mis Rutas / Validar QR. */
+  ocultarInicio?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -127,6 +129,7 @@ const props = withDefaults(defineProps<Props>(), {
   loading: false,
   error: null,
   readonly: false,
+  ocultarInicio: false,
 })
 
 const emit = defineEmits<{

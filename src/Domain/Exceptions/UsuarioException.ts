@@ -29,7 +29,10 @@ export class UsuarioDesactivadoException extends UsuarioException {
 }
 
 export class CredencialesInvalidasException extends UsuarioException {
-  constructor() {
-    super('Credenciales de autenticación incorrectas o inválidas', 'AUTH_INVALID_CREDENTIALS');
+  constructor(detalle?: string) {
+    const mensaje = detalle
+      ? `Credenciales de autenticación incorrectas o inválidas (${detalle})`
+      : 'Credenciales de autenticación incorrectas o inválidas';
+    super(mensaje, 'AUTH_INVALID_CREDENTIALS');
   }
 }

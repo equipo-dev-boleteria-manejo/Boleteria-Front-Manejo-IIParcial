@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount } from '@vue/test-utils';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import SelectorAsientosBus from './SelectorAsientosBus.vue';
 import * as useSeatTypesModule from '../Composables/useSeatTypes';
 
@@ -15,10 +15,13 @@ describe('SelectorAsientosBus.vue', () => {
       seatTypes: ref([]),
       loading: ref(true),
       error: ref(null),
-      tieneTiposAsiento: ref(false),
+      tieneTiposAsiento: computed(() => false),
       cargarTiposAsiento: vi.fn(),
       calcularTarifa: vi.fn(),
       validarAsignacion: vi.fn(),
+      crearTipoAsiento: vi.fn(),
+      actualizarTipoAsiento: vi.fn(),
+      eliminarTipoAsiento: vi.fn(),
     });
 
     const wrapper = mount(SelectorAsientosBus);
@@ -32,10 +35,13 @@ describe('SelectorAsientosBus.vue', () => {
       seatTypes: ref([]),
       loading: ref(false),
       error: ref('Fallo de conexión al catálogo'),
-      tieneTiposAsiento: ref(false),
+      tieneTiposAsiento: computed(() => false),
       cargarTiposAsiento: mockCargar,
       calcularTarifa: vi.fn(),
       validarAsignacion: vi.fn(),
+      crearTipoAsiento: vi.fn(),
+      actualizarTipoAsiento: vi.fn(),
+      eliminarTipoAsiento: vi.fn(),
     });
 
     const wrapper = mount(SelectorAsientosBus);
@@ -52,10 +58,13 @@ describe('SelectorAsientosBus.vue', () => {
       seatTypes: ref([]),
       loading: ref(false),
       error: ref(null),
-      tieneTiposAsiento: ref(false),
+      tieneTiposAsiento: computed(() => false),
       cargarTiposAsiento: vi.fn(),
       calcularTarifa: vi.fn(),
       validarAsignacion: vi.fn(),
+      crearTipoAsiento: vi.fn(),
+      actualizarTipoAsiento: vi.fn(),
+      eliminarTipoAsiento: vi.fn(),
     });
 
     const wrapper = mount(SelectorAsientosBus);
@@ -65,15 +74,18 @@ describe('SelectorAsientosBus.vue', () => {
   it('emite el asiento seleccionado al hacer click en un asiento disponible', async () => {
     vi.spyOn(useSeatTypesModule, 'useSeatTypes').mockReturnValue({
       seatTypes: ref([
-        { id: 1, nombre: 'VIP', precioBase: 15, descripcion: '', activo: true },
-        { id: 2, nombre: 'Normal', precioBase: 10, descripcion: '', activo: true },
+        { id: 1, nombre: 'VIP', colorHex: '#7c3aed', precioBase: 15, descripcion: '', estado: true, recargoPorcentaje: 30, bloqueado: false },
+        { id: 2, nombre: 'Normal', colorHex: '#2563eb', precioBase: 10, descripcion: '', estado: true, recargoPorcentaje: 0, bloqueado: true },
       ]),
       loading: ref(false),
       error: ref(null),
-      tieneTiposAsiento: ref(true),
+      tieneTiposAsiento: computed(() => true),
       cargarTiposAsiento: vi.fn(),
       calcularTarifa: vi.fn(),
       validarAsignacion: vi.fn(),
+      crearTipoAsiento: vi.fn(),
+      actualizarTipoAsiento: vi.fn(),
+      eliminarTipoAsiento: vi.fn(),
     });
 
     const wrapper = mount(SelectorAsientosBus, {
@@ -98,15 +110,18 @@ describe('SelectorAsientosBus.vue', () => {
   it('no permite seleccionar un asiento ocupado ni emite eventos', async () => {
     vi.spyOn(useSeatTypesModule, 'useSeatTypes').mockReturnValue({
       seatTypes: ref([
-        { id: 1, nombre: 'VIP', precioBase: 15, descripcion: '', activo: true },
-        { id: 2, nombre: 'Normal', precioBase: 10, descripcion: '', activo: true },
+        { id: 1, nombre: 'VIP', colorHex: '#7c3aed', precioBase: 15, descripcion: '', estado: true, recargoPorcentaje: 30, bloqueado: false },
+        { id: 2, nombre: 'Normal', colorHex: '#2563eb', precioBase: 10, descripcion: '', estado: true, recargoPorcentaje: 0, bloqueado: true },
       ]),
       loading: ref(false),
       error: ref(null),
-      tieneTiposAsiento: ref(true),
+      tieneTiposAsiento: computed(() => true),
       cargarTiposAsiento: vi.fn(),
       calcularTarifa: vi.fn(),
       validarAsignacion: vi.fn(),
+      crearTipoAsiento: vi.fn(),
+      actualizarTipoAsiento: vi.fn(),
+      eliminarTipoAsiento: vi.fn(),
     });
 
     const wrapper = mount(SelectorAsientosBus, {
@@ -126,15 +141,18 @@ describe('SelectorAsientosBus.vue', () => {
   it('permite cambiar entre piso 1 y piso 2', async () => {
     vi.spyOn(useSeatTypesModule, 'useSeatTypes').mockReturnValue({
       seatTypes: ref([
-        { id: 1, nombre: 'VIP', precioBase: 15, descripcion: '', activo: true },
-        { id: 2, nombre: 'Normal', precioBase: 10, descripcion: '', activo: true },
+        { id: 1, nombre: 'VIP', colorHex: '#7c3aed', precioBase: 15, descripcion: '', estado: true, recargoPorcentaje: 30, bloqueado: false },
+        { id: 2, nombre: 'Normal', colorHex: '#2563eb', precioBase: 10, descripcion: '', estado: true, recargoPorcentaje: 0, bloqueado: true },
       ]),
       loading: ref(false),
       error: ref(null),
-      tieneTiposAsiento: ref(true),
+      tieneTiposAsiento: computed(() => true),
       cargarTiposAsiento: vi.fn(),
       calcularTarifa: vi.fn(),
       validarAsignacion: vi.fn(),
+      crearTipoAsiento: vi.fn(),
+      actualizarTipoAsiento: vi.fn(),
+      eliminarTipoAsiento: vi.fn(),
     });
 
     const wrapper = mount(SelectorAsientosBus);

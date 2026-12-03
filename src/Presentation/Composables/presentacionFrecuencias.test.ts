@@ -9,6 +9,7 @@ import {
   formatearCosto,
   formatearMinutos,
   mensajeLegible,
+  minutosSugeridosParada,
   resumirDias,
   resumirFrecuencias,
   siguienteCodigoFrecuencia,
@@ -117,6 +118,28 @@ describe('modelos de presentación', () => {
   });
 });
 
+describe('minutosSugeridosParada', () => {
+  it('sugiere 60 minutos cuando todavía no hay paradas', () => {
+    expect(minutosSugeridosParada([])).toBe(60);
+  });
+
+  it('continúa con 60 minutos después de una sola parada', () => {
+    expect(minutosSugeridosParada([{ minutosDesdeOrigen: 90 }])).toBe(150);
+  });
+
+  it('continúa el intervalo entre las dos últimas paradas, aunque vengan desordenadas', () => {
+    expect(
+      minutosSugeridosParada([{ minutosDesdeOrigen: 150 }, { minutosDesdeOrigen: 90 }]),
+    ).toBe(210);
+  });
+
+  it('nunca sugiere más de 1440 minutos', () => {
+    expect(
+      minutosSugeridosParada([{ minutosDesdeOrigen: 1400 }, { minutosDesdeOrigen: 1430 }]),
+    ).toBe(1440);
+  });
+});
+
 describe('aDatosEdicion y código ANT', () => {
   it('prepara los datos para precargar el formulario de edición', () => {
     const frecuencia = new Frecuencia(2, 'Quito', 'Cuenca', '08:30:00', 'FR-001', false, ['Lunes', 'Viernes']);
@@ -135,6 +158,7 @@ describe('aDatosEdicion y código ANT', () => {
       codigoAnt: 'ANT-1',
       resolucionAnt: '',
       totalParadas: 0,
+      paradas: [],
     });
     expect(datos.diasOperacion).not.toBe(frecuencia.diasOperacion);
   });

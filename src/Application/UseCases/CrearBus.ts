@@ -15,6 +15,9 @@ export interface CrearBusInput {
 	marcaCarroceria?: string;
 	anio?: number;
 	fotoUrl?: string;
+	grupoId?: number | null;
+	propietario?: string;
+	plantillaId?: number | null;
 }
 
 export class CrearBus {
@@ -40,6 +43,9 @@ export class CrearBus {
 		if (input.marcaCarroceria) nuevoBus.marcaCarroceria = input.marcaCarroceria;
 		if (input.anio) nuevoBus.anio = input.anio;
 		if (input.fotoUrl) nuevoBus.fotoUrl = input.fotoUrl;
+		if (input.grupoId !== undefined) nuevoBus.grupoId = input.grupoId;
+		if (input.propietario !== undefined) nuevoBus.propietario = input.propietario;
+		if (input.plantillaId !== undefined) nuevoBus.plantillaId = input.plantillaId;
 
 		return this.busRepo.crear(nuevoBus);
 	}

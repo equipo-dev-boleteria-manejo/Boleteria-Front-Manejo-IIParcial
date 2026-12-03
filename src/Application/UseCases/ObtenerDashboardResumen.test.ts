@@ -22,6 +22,13 @@ describe('ObtenerDashboardResumen UseCase', () => {
 
     mockDashboardRepo = {
       obtenerMetricas: vi.fn().mockResolvedValue(metricasFalsas),
+      obtenerEstadisticasAvanzadas: vi.fn().mockResolvedValue({
+        metricas: metricasFalsas,
+        ventasPorDia: [],
+        metodosPago: [],
+        topRutas: [],
+        estadoFlota: { activos: metricasFalsas.totalBusesActivos, mantenimiento: 0, inactivos: 0 },
+      }),
     };
 
     useCase = new ObtenerDashboardResumen(mockDashboardRepo);
@@ -39,7 +46,7 @@ describe('ObtenerDashboardResumen UseCase', () => {
     expect(resumen.tipo).toBe('admin');
     expect(resumen.kpis.length).toBeGreaterThanOrEqual(4);
     expect(resumen.metricasGenerales).toEqual(metricasFalsas);
-    expect(mockDashboardRepo.obtenerMetricas).toHaveBeenCalledTimes(1);
+    expect(mockDashboardRepo.obtenerEstadisticasAvanzadas).toHaveBeenCalledTimes(1);
   });
 
   it('debe estructurar KPIs de ventanilla para un Oficinista', async () => {

@@ -6,7 +6,8 @@
     >
       <div class="flex items-center gap-2.5">
         <span
-          class="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-100 bg-emerald-50 text-base"
+          class="flex h-9 w-9 items-center justify-center rounded-xl border text-base"
+          :class="vista.chip"
           aria-hidden="true"
         >
           👮
@@ -40,7 +41,7 @@
         <h3 class="mt-4 text-base font-bold text-slate-800">No pudimos consultar tu viaje</h3>
         <p class="mx-auto mt-1 max-w-md text-xs leading-relaxed text-slate-500">{{ error }}</p>
         <div class="mt-4 flex justify-center">
-          <ButtonBase :loading="loading" @click="recargarRuta">Reintentar</ButtonBase>
+          <ButtonBase :class="vista.boton" :loading="loading" @click="recargarRuta">Reintentar</ButtonBase>
         </div>
       </div>
     </CardBase>
@@ -49,19 +50,20 @@
     <CardBase v-else-if="!esChoferAutorizado" padding="none">
       <div class="px-5 py-12 text-center sm:px-6">
         <div
-          class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-2xl"
+          class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl text-2xl"
+          :class="vista.fondo"
           aria-hidden="true"
         >
           🚌
         </div>
         <h3 class="mt-4 text-base font-bold text-slate-800">
-          {{ esChoferSesion ? 'No hay ruta activa asignada' : 'Acceso de operación restringido' }}
+          {{ esOperadorSesion ? 'No hay ruta activa asignada' : 'Acceso de operación restringido' }}
         </h3>
         <p class="mx-auto mt-1 max-w-md text-xs leading-relaxed text-slate-500">
           {{
-            esChoferSesion
+            esOperadorSesion
               ? `No se encontró un viaje programado o en curso asignado a ${nombreChofer} para hoy.`
-              : 'Solo el chofer autenticado y asignado a la ruta puede operar viajes y validar boletos.'
+              : 'Solo el chofer o el ayudante autenticados y asignados a la operación pueden validar boletos.'
           }}
         </p>
       </div>
@@ -89,13 +91,13 @@
 
           <!-- Operación del chofer -->
           <div class="flex flex-wrap items-center gap-2">
-            <ButtonBase v-if="rutaProgramada" variant="primary" size="md" :loading="loading" @click="handleIniciarViaje">
+            <ButtonBase v-if="rutaProgramada && esChoferAsignado" variant="primary" size="md" :class="vista.boton" :loading="loading" @click="handleIniciarViaje">
               🚀 Iniciar viaje
             </ButtonBase>
-            <ButtonBase v-if="rutaEnCurso" variant="success" size="md" :loading="loading" @click="handleFinalizarViaje">
+            <ButtonBase v-if="rutaEnCurso && esChoferAsignado" variant="success" size="md" :loading="loading" @click="handleFinalizarViaje">
               🏁 Finalizar viaje
             </ButtonBase>
-            <ButtonBase v-if="rutaEnCurso" variant="danger" size="sm" :disabled="loading" @click="abrirModalEmergencia">
+            <ButtonBase v-if="rutaEnCurso && esChoferAsignado" variant="danger" size="sm" :disabled="loading" @click="abrirModalEmergencia">
               🚨 Reportar novedad
             </ButtonBase>
           </div>
@@ -103,7 +105,8 @@
 
         <div
           v-if="rutaEnCurso"
-          class="flex items-center justify-between gap-2 rounded-xl bg-blue-50 p-3 text-xs font-semibold text-blue-800"
+          class="flex items-center justify-between gap-2 rounded-xl border p-3 text-xs font-semibold"
+          :class="vista.chip"
         >
           <span>⏱️ Tiempo transcurrido en ruta: <strong>{{ minutosDesdeSalida }} minutos</strong></span>
           <span
@@ -127,6 +130,7 @@
               <ButtonBase
                 :variant="camaraActiva ? 'danger' : 'primary'"
                 size="sm"
+                :class="camaraActiva ? '' : vista.boton"
                 :disabled="!rutaEnCurso || loading"
                 @click="alternar"
               >
@@ -198,6 +202,7 @@
                 variant="primary"
                 size="md"
                 full-width
+                :class="vista.boton"
                 :loading="loading"
                 :disabled="!rutaEnCurso || codigoManual.hayErroresVisibles.value"
               >
@@ -315,18 +320,65 @@ import ModalBase from '../../Components/ModalBase.vue'
 import RefreshButton from '../../Components/RefreshButton.vue'
 import { useCampoValidado } from '../../Composables/useCampoValidado'
 import { useChoferRuta } from '../../Composables/useChoferRuta'
+import { useCooperativaActual } from '../../Composables/useCooperativaActual'
 import { useEscanerQr } from '../../Composables/useEscanerQr'
 import { useFeedback } from '../../Composables/useFeedback'
+import { useRutas } from '../../Composables/useRutas'
+import { useVistaTema } from '../../Composables/useVistaTema'
 import { claseBadgeEstadoRuta, etiquetaEstadoRuta } from '../../Composables/presentacionRutas'
 import { validarCodigoBoleto, validarObservacionObligatoria } from '../../Composables/validacionRutas'
 import { useAuthStore } from '../../Store/authStore'
 import { extraerCodigoBoleto } from '../../../utils/qrcode'
 import { RolUsuario } from '../../../Domain/Constants/EstadosSistema'
+import type { Boleto } from '../../../Domain/Entities/Boleto'
 
 const ID_CONTENEDOR_QR = 'chofer-qr-reader'
 
 const authStore = useAuthStore()
+const vista = useVistaTema()
 const { showSuccess, showWarning, showError, confirm } = useFeedback()
+const { operacion, cooperativaId } = useCooperativaActual()
+const { rutas, cargarRutas } = useRutas()
+
+let catalogoRutasCargado = false
+
+/**
+ * El QR solo es válido si la frecuencia/fecha del boleto coincide con una celda
+ * con bus asignado en una hoja guardada o publicada de la cooperativa.
+ */
+async function verificarHojaBoleto(boleto: Boleto): Promise<string | null> {
+  try {
+    if (!catalogoRutasCargado) {
+      await cargarRutas()
+      catalogoRutasCargado = true
+    }
+
+    const ruta = rutas.value.find((item) => item.id === boleto.rutaId)
+    if (!ruta) {
+      return 'No se pudo verificar la hoja de ruta del boleto: la ruta no existe.'
+    }
+
+    const coincide = operacion.hojas.some(
+      (hoja) =>
+        hoja.cooperativaId === cooperativaId.value &&
+        (hoja.estado === 'Guardada' || hoja.estado === 'Publicada') &&
+        hoja.celdas.some(
+          (celda) =>
+            celda.frecuenciaId === ruta.frecuenciaId &&
+            celda.fecha === ruta.fecha &&
+            celda.busId !== null &&
+            celda.busId === ruta.busId,
+        ),
+    )
+
+    if (!coincide) {
+      return 'El boleto no corresponde a una celda con bus asignado en la hoja de ruta guardada o publicada de la cooperativa.'
+    }
+    return null
+  } catch {
+    return 'No se pudo verificar la hoja de ruta del boleto. Inténtalo de nuevo.'
+  }
+}
 
 const {
   rutaActual,
@@ -338,12 +390,13 @@ const {
   minutosDesdeSalida,
   requiereObservacionPorTiempo,
   cargarRutaChofer,
+  cargarRutaOperativa,
   iniciarViaje,
   finalizarViaje,
   marcarEmergencia,
   validarQrBoleto,
   limpiar,
-} = useChoferRuta()
+} = useChoferRuta(undefined, undefined, undefined, undefined, undefined, verificarHojaBoleto)
 
 // Estado exclusivamente de interfaz.
 const procesandoEscaneo = ref(false)
@@ -355,16 +408,32 @@ const obsFinalizar = useCampoValidado(validarObservacionObligatoria)
 const obsEmergencia = useCampoValidado(validarObservacionObligatoria)
 
 const choferIdSesion = computed(() => authStore.user?.id || '')
-const esChoferSesion = computed(() => authStore.role === RolUsuario.CHOFER && Boolean(choferIdSesion.value))
+const esOperadorSesion = computed(
+  () =>
+    (authStore.role === RolUsuario.CHOFER || authStore.role === RolUsuario.AYUDANTE) &&
+    Boolean(choferIdSesion.value),
+)
+/** Solo el chofer asignado puede iniciar, finalizar o reportar novedades. */
+const esChoferAsignado = computed(
+  () =>
+    authStore.role === RolUsuario.CHOFER &&
+    esOperadorSesion.value &&
+    rutaActual.value?.choferId === choferIdSesion.value,
+)
+/** El ayudante apoya la operación una vez que el chofer dejó la ruta en curso. */
 const esChoferAutorizado = computed(
-  () => esChoferSesion.value && rutaActual.value?.choferId === choferIdSesion.value,
+  () =>
+    esChoferAsignado.value ||
+    (authStore.role === RolUsuario.AYUDANTE &&
+      esOperadorSesion.value &&
+      Boolean(rutaActual.value)),
 )
 const nombreChofer = computed(() => authStore.user?.nombre || authStore.user?.nombres || 'Conductor autorizado')
 
 const { camaraActiva, mensajeCamara, alternar, detener } = useEscanerQr({
   idContenedor: ID_CONTENEDOR_QR,
   motivoBloqueo: () => {
-    if (!esChoferAutorizado.value) return 'Solo el chofer asignado puede validar boletos.'
+    if (!esChoferAutorizado.value) return 'Solo el personal asignado a la operación puede validar boletos.'
     if (!rutaEnCurso.value) return 'Primero debes iniciar el viaje para activar el escáner.'
     return ''
   },
@@ -384,20 +453,24 @@ watch(esChoferAutorizado, (autorizado) => {
 })
 
 async function recargarRuta() {
-  if (!esChoferSesion.value) {
+  if (!esOperadorSesion.value) {
     limpiar()
     return
   }
 
   try {
-    await cargarRutaChofer(choferIdSesion.value)
+    if (authStore.role === RolUsuario.AYUDANTE) {
+      await cargarRutaOperativa(cooperativaId.value)
+    } else {
+      await cargarRutaChofer(choferIdSesion.value)
+    }
   } catch {
     // El mensaje queda en `error` y se muestra en el estado de error.
   }
 }
 
 async function handleIniciarViaje() {
-  if (!esChoferAutorizado.value) return
+  if (!esChoferAsignado.value) return
 
   const confirmado = await confirm({
     title: 'Iniciar salida',
@@ -412,7 +485,7 @@ async function handleIniciarViaje() {
 }
 
 async function handleFinalizarViaje() {
-  if (!esChoferAutorizado.value) return
+  if (!esChoferAsignado.value) return
 
   if (requiereObservacionPorTiempo.value) {
     obsFinalizar.iniciar()
@@ -434,7 +507,7 @@ async function handleFinalizarViaje() {
 }
 
 async function confirmarFinalizacion() {
-  if (!esChoferAutorizado.value || !obsFinalizar.validarTodo()) return
+  if (!esChoferAsignado.value || !obsFinalizar.validarTodo()) return
 
   await detener()
   const resultado = await finalizarViaje(obsFinalizar.texto.value)
@@ -447,14 +520,14 @@ async function confirmarFinalizacion() {
 }
 
 function abrirModalEmergencia() {
-  if (!esChoferAutorizado.value) return
+  if (!esChoferAsignado.value) return
 
   obsEmergencia.iniciar()
   mostrarModalEmergencia.value = true
 }
 
 async function confirmarEmergencia() {
-  if (!esChoferAutorizado.value || !obsEmergencia.validarTodo()) return
+  if (!esChoferAsignado.value || !obsEmergencia.validarTodo()) return
 
   const resultado = await marcarEmergencia(obsEmergencia.texto.value)
   if (resultado.ok) {

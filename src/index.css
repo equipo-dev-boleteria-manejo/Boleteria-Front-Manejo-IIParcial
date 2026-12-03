@@ -3,7 +3,89 @@
 @source "./Presentation/**/*.vue";
 @source "./Presentation/**/*.ts";
 
+/* Valores por defecto. themeStore los sobrescribe en :root con la identidad
+   de la cooperativa activa (o con la paleta genérica para invitados/superadmin). */
+:root {
+  --color-primario: #1e40af;
+  --color-secundario: #3b82f6;
+  --color-primario-suave: #1e40af1a;
+  --color-secundario-suave: #3b82f61a;
+  --color-primario-claro: #c7d2fe;
+  --color-secundario-claro: #dbeafe;
+  --color-primario-oscuro: #1e3a8a;
+  --color-secundario-oscuro: #1d4ed8;
+}
+
+/* Clases del tema de cooperativa devueltas por useVistaTema(). Como leen
+   variables CSS, cambiar los colores en Perfil de Cooperativa repinta todas
+   las vistas del menú sin recargar ni reconstruir clases Tailwind. */
+.tema-cabecera {
+  border-color: var(--color-primario-claro) !important;
+  background: linear-gradient(
+    135deg,
+    var(--color-primario-oscuro) 0%,
+    var(--color-primario) 48%,
+    var(--color-secundario-oscuro) 100%
+  ) !important;
+  color: #ffffff !important;
+}
+
+.tema-antetitulo {
+  color: var(--color-secundario-claro) !important;
+}
+
+.tema-descripcion {
+  color: rgba(255, 255, 255, 0.86) !important;
+}
+
+.tema-boton {
+  border-color: var(--color-primario) !important;
+  background-color: var(--color-primario) !important;
+  color: #ffffff !important;
+  box-shadow: 0 8px 20px -10px var(--color-primario) !important;
+}
+
+.tema-boton:hover {
+  background-color: var(--color-primario-oscuro) !important;
+  border-color: var(--color-primario-oscuro) !important;
+}
+
+.tema-boton-suave {
+  border-color: var(--color-primario-suave) !important;
+  background-color: var(--color-primario-suave) !important;
+  color: var(--color-primario) !important;
+}
+
+.tema-boton-suave:hover {
+  background-color: var(--color-secundario-suave) !important;
+  border-color: var(--color-secundario-claro) !important;
+}
+
+.tema-chip {
+  border-color: var(--color-primario-suave) !important;
+  background-color: var(--color-primario-suave) !important;
+  color: var(--color-primario) !important;
+}
+
+.tema-foco:focus,
+.tema-foco:focus-within {
+  border-color: var(--color-primario) !important;
+  box-shadow: 0 0 0 3px var(--color-primario-suave) !important;
+}
+
+.tema-acento-texto {
+  color: var(--color-primario) !important;
+}
+
+.tema-borde {
+  border-color: var(--color-primario-suave) !important;
+}
+
+.tema-fondo {
+  background-color: var(--color-primario-suave) !important;
+}
+
 /* Estilos globales personalizados nativos para evitar problemas de compilación */
-body { 
-  background-color: #f8fafc; 
+body {
+  background-color: #f8fafc;
 }

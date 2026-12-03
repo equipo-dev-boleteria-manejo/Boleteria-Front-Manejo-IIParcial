@@ -431,6 +431,45 @@ describe('useFrecuencias Composable', () => {
 
       expect(repo.desactivar).not.toHaveBeenCalled();
     });
+
+    it('al agregar la primera parada de una frecuencia inactiva la activa automáticamente', async () => {
+      const inactiva = conParadas(1, 0);
+      inactiva.activa = false;
+      const conPrimeraParada = conParadas(1, 1);
+      conPrimeraParada.activa = false;
+      const activada = conParadas(1, 1);
+      vi.mocked(repo.obtenerTodas).mockResolvedValue([inactiva]);
+      vi.mocked(repo.agregarParada).mockImplementation(async (_id, parada) => parada);
+      vi.mocked(repo.actualizar).mockResolvedValue(activada);
+      // Primera lectura: dentro del caso de uso (aún inactiva). Segunda: recarga del composable (ya activa).
+      vi.mocked(repo.obtenerPorId).mockResolvedValueOnce(conPrimeraParada).mockResolvedValueOnce(activada);
+      const { frecuencias, cargarFrecuencias, agregarParadaAFrecuencia } = crearComposable();
+      await cargarFrecuencias();
+
+      const resultado = await agregarParadaAFrecuencia(1, {
+        ciudad: 'Ciudad0',
+        orden: 1,
+        minutosDesdeOrigen: 60,
+      });
+
+      expect(repo.actualizar).toHaveBeenCalledWith(1, { activa: true });
+      expect(resultado.activa).toBe(true);
+      expect(frecuencias.value[0].activa).toBe(true);
+    });
+
+    it('no reactiva una frecuencia directa desactivada al agregar una parada', async () => {
+      const directa = frecuenciaDePrueba(1);
+      directa.activa = false;
+      vi.mocked(repo.obtenerTodas).mockResolvedValue([directa]);
+      vi.mocked(repo.agregarParada).mockImplementation(async (_id, parada) => parada);
+      vi.mocked(repo.obtenerPorId).mockResolvedValue(directa);
+      const { cargarFrecuencias, agregarParadaAFrecuencia } = crearComposable();
+      await cargarFrecuencias();
+
+      await agregarParadaAFrecuencia(1, { ciudad: 'Ambato', orden: 3, minutosDesdeOrigen: 300 });
+
+      expect(repo.actualizar).not.toHaveBeenCalled();
+    });
   });
 
   describe('resumen y filtros de la barra de búsqueda', () => {

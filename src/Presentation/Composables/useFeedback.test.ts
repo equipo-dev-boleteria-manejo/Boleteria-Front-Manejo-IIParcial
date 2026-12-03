@@ -62,7 +62,7 @@ describe('useFeedback Composable', () => {
     const mockAction = vi.fn().mockResolvedValue({ id: 26, numero: '26' });
 
     const result = await executeWithFeedback(mockAction, {
-      successMessage: (bus) => `Bus ${bus.numero} registrado con éxito.`,
+      successMessage: (bus: { id: number; numero: string }) => `Bus ${bus.numero} registrado con éxito.`,
     });
 
     expect(mockAction).toHaveBeenCalledTimes(1);

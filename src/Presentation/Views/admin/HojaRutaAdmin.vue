@@ -32,6 +32,7 @@
           v-if="hojasRuta.length === 0"
           label="Crear hoja del día"
           :loading="loading"
+          :class="vista.boton"
           @click="handleCrearHojaDia"
         />
       </div>
@@ -68,7 +69,7 @@
             v-model="trayecto.formulario.frecuenciaId"
             :disabled="loading || !admiteTrayectos || frecuenciasActivas.length === 0"
             :aria-invalid="Boolean(trayecto.erroresVisibles.value.frecuenciaId)"
-            :class="[claseSelect, trayecto.erroresVisibles.value.frecuenciaId ? 'border-red-400' : 'border-slate-300']"
+            :class="[claseSelect, vista.foco, trayecto.erroresVisibles.value.frecuenciaId ? 'border-red-400' : 'border-slate-300']"
           >
             <option value="" disabled>Seleccione una frecuencia</option>
             <option v-for="frecuencia in frecuenciasActivas" :key="frecuencia.id" :value="frecuencia.id">
@@ -92,7 +93,7 @@
             v-model="trayecto.formulario.busId"
             :disabled="loading || !admiteTrayectos || busesActivos.length === 0"
             :aria-invalid="Boolean(trayecto.erroresVisibles.value.busId)"
-            :class="[claseSelect, trayecto.erroresVisibles.value.busId ? 'border-red-400' : 'border-slate-300']"
+            :class="[claseSelect, vista.foco, trayecto.erroresVisibles.value.busId ? 'border-red-400' : 'border-slate-300']"
           >
             <option value="" disabled>Seleccione una unidad</option>
             <option v-for="bus in busesActivos" :key="bus.id" :value="bus.id">
@@ -114,6 +115,7 @@
             variant="primary"
             size="md"
             full-width
+            :class="vista.boton"
             :loading="loading"
             :disabled="!admiteTrayectos || trayecto.hayErroresVisibles.value"
           >
@@ -147,7 +149,7 @@
         <h3 class="mt-4 text-base font-bold text-slate-800">No pudimos cargar las hojas de ruta</h3>
         <p class="mx-auto mt-1 max-w-md text-xs leading-relaxed text-slate-500">{{ error }}</p>
         <div class="mt-4 flex justify-center">
-          <ButtonBase :loading="loading" @click="consultarPlan">Reintentar</ButtonBase>
+          <ButtonBase :loading="loading" :class="vista.boton" @click="consultarPlan">Reintentar</ButtonBase>
         </div>
       </div>
     </CardBase>
@@ -155,7 +157,8 @@
     <CardBase v-else-if="hojasRuta.length === 0" padding="none">
       <div class="px-5 py-12 text-center sm:px-6">
         <div
-          class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-2xl"
+          class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl text-2xl"
+          :class="vista.fondo"
           aria-hidden="true"
         >
           📋
@@ -166,7 +169,7 @@
           trayecto o genera la hoja del día.
         </p>
         <div class="mt-4 flex justify-center">
-          <ButtonBase @click="handleCrearHojaDia">Crear hoja del día</ButtonBase>
+          <ButtonBase :class="vista.boton" @click="handleCrearHojaDia">Crear hoja del día</ButtonBase>
         </div>
       </div>
     </CardBase>
@@ -179,7 +182,8 @@
         >
           <div class="flex items-center gap-3">
             <div
-              class="flex h-10 w-10 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 text-sm font-bold text-blue-700"
+              class="flex h-10 w-10 items-center justify-center rounded-xl border text-sm font-bold"
+              :class="[vista.borde, vista.fondo, vista.acentoTexto]"
               aria-hidden="true"
             >
               #{{ hoja.id }}
@@ -202,14 +206,6 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            <ActionButton
-              v-if="hoja.estado === EstadoHojaRuta.BORRADOR"
-              action="success"
-              label="Iniciar operación"
-              :disabled="loading"
-              :aria-label="`Iniciar la operación de la hoja ${hoja.id}`"
-              @click="handleIniciarHoja(hoja)"
-            />
             <ActionButton
               v-if="hoja.estado === EstadoHojaRuta.EMITIDA"
               action="primary"
@@ -235,8 +231,8 @@
           :buses="buses"
           :frecuencias="frecuencias"
           :readonly="hoja.estado === EstadoHojaRuta.CERRADA"
+          :ocultar-inicio="true"
           @toggle-directo="onToggleDirecto"
-          @iniciar-viaje="(ruta) => operarTrayecto('iniciar', ruta)"
           @finalizar-viaje="(ruta) => operarTrayecto('finalizar', ruta)"
           @cancelar-viaje="(ruta) => operarTrayecto('cancelar', ruta)"
         />
@@ -256,6 +252,7 @@ import MetricCard from '../../Components/MetricCard.vue'
 import RefreshButton from '../../Components/RefreshButton.vue'
 import TripList from '../../Components/HojaRuta/TripList.vue'
 import { useCampoValidado } from '../../Composables/useCampoValidado'
+import { useVistaTema } from '../../Composables/useVistaTema'
 import { useFeedback } from '../../Composables/useFeedback'
 import { useHojaRuta } from '../../Composables/useHojaRuta'
 import { useRutas } from '../../Composables/useRutas'
@@ -272,6 +269,7 @@ import type { HojaRuta } from '../../../Domain/Entities/HojaRuta'
 import type { Ruta } from '../../../Domain/Entities/Ruta'
 import { mensajeErrorParaUsuario } from '../../Utils/errorMessage'
 
+const vista = useVistaTema()
 const { showSuccess, showError, showWarning, confirm } = useFeedback()
 
 const {
@@ -281,7 +279,6 @@ const {
   cargarPorFecha,
   crearHojaDia,
   agregarTrayecto,
-  iniciarHoja,
   finalizarHoja,
   cancelarHoja,
   toggleTipoRuta,
@@ -294,14 +291,13 @@ const {
   busesActivos,
   cargarBuses,
   cargarFrecuencias,
-  iniciarViaje,
   finalizarViaje,
   cancelarViaje,
 } = useRutas()
 
 // Mismo estilo que los selects de los formularios del equipo (EditarBusModal).
 const claseSelect =
-  'w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 transition-colors focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400'
+  'w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 transition-colors focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400'
 
 const fechaOperacion = useCampoValidado(validarFechaConsulta)
 fechaOperacion.iniciar(fechaLocalISO())
@@ -362,23 +358,6 @@ async function handleAsignarTrayecto() {
   }
 }
 
-async function handleIniciarHoja(hoja: HojaRuta) {
-  if (!hoja.id) return
-  const confirmado = await confirm({
-    title: 'Iniciar operación',
-    message: `¿Confirmas el inicio de operación de la hoja de ruta #${hoja.id}?`,
-    type: 'info',
-  })
-  if (!confirmado) return
-
-  try {
-    await iniciarHoja(hoja.id, fechaOperacion.formulario.valor)
-    showSuccess('La hoja de ruta fue emitida y está activa.')
-  } catch (err: unknown) {
-    showError(mensajeErrorParaUsuario(err, 'No se pudo iniciar la hoja de ruta.'))
-  }
-}
-
 async function handleFinalizarHoja(hoja: HojaRuta) {
   if (!hoja.id) return
   const confirmado = await confirm({
@@ -421,7 +400,7 @@ async function onToggleDirecto(ruta: Ruta) {
   else showError(error.value || 'No se pudo cambiar la modalidad del trayecto.')
 }
 
-type AccionTrayecto = 'iniciar' | 'finalizar' | 'cancelar'
+type AccionTrayecto = 'finalizar' | 'cancelar'
 
 const ACCIONES_TRAYECTO: Record<
   AccionTrayecto,
@@ -434,14 +413,6 @@ const ACCIONES_TRAYECTO: Record<
     falla: string
   }
 > = {
-  iniciar: {
-    titulo: 'Iniciar viaje',
-    mensaje: '¿Confirmas el inicio de este trayecto? La unidad pasará a En curso.',
-    tipo: 'info',
-    ejecutar: (id) => iniciarViaje(id),
-    exito: 'El trayecto quedó En curso.',
-    falla: 'No se pudo iniciar el trayecto.',
-  },
   finalizar: {
     titulo: 'Finalizar viaje',
     mensaje: '¿Confirmas que este trayecto concluyó satisfactoriamente?',

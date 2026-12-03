@@ -59,12 +59,27 @@ describe('SupabaseAuthRepository - Seguridad e inicio de sesión', () => {
     } as any);
 
     // Intentamos el exploit: contraseña de 12 caracteres ('churrasco123')
-    await expect(
-      repository.iniciarSesion('victima@transporte.ec', 'churrasco123')
-    ).rejects.toThrow(CredencialesInvalidasException);
+    const intento = repository.iniciarSesion('victima@transporte.ec', 'churrasco123');
+    await expect(intento).rejects.toThrow(CredencialesInvalidasException);
+    await expect(intento).rejects.toThrow(/Invalid login credentials/);
 
     // Verificamos que jamás se consultó la BD para otorgar acceso si la autenticación falló
     expect(supabase.from).not.toHaveBeenCalled();
+  });
+
+  it('explica cómo activar el proveedor de correo cuando Supabase lo tiene desactivado', async () => {
+    vi.mocked(supabase.auth.signInWithPassword).mockResolvedValue({
+      data: { user: null, session: null },
+      error: {
+        name: 'AuthApiError',
+        message: 'Email logins are disabled',
+        status: 400,
+      } as any,
+    });
+
+    await expect(
+      repository.iniciarSesion('admin.demo@boleteria-demo.com', 'Demo1234!')
+    ).rejects.toThrow(/Authentication → Providers → Email/);
   });
 
   it('debe otorgar la sesión con el token real de Supabase cuando las credenciales son válidas', async () => {

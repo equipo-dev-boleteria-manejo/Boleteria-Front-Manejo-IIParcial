@@ -15,6 +15,10 @@ import {
   validarOrden,
   validarOrigen,
   validarTextoOpcional,
+  validarBusPorDia,
+  validarFrecuenciaPorDia,
+  validarProgramacionDiaria,
+  type ProgramacionFrecuencia,
 } from './validacionFrecuencia';
 
 describe('validarCiudad / validarOrigen', () => {
@@ -142,5 +146,115 @@ describe('avisoDirecto', () => {
       'Al guardar se eliminarán su parada intermedia, porque una frecuencia directa no las lleva.',
     );
     expect(avisoDirecto(true, 4)).toContain('sus 4 paradas intermedias');
+  });
+});
+
+describe('D7: una frecuencia por día y un bus por día (anti-microgrupos)', () => {
+  const existente: ProgramacionFrecuencia = {
+    identificador: 'FR-001',
+    origen: 'Pichincha - Quito',
+    destino: 'Tungurahua - Ambato',
+    diasOperacion: ['Lunes', 'Martes'],
+    busesPorDia: { Lunes: 12, Martes: 15 },
+  };
+
+  it('rechaza dos frecuencias de la misma ruta en un día compartido, sin importar tildes ni mayúsculas', () => {
+    const error = validarFrecuenciaPorDia(
+      [existente],
+      {
+        identificador: 'FR-002',
+        origen: 'pichincha - quito',
+        destino: 'tungurahua - ambato',
+        diasOperacion: ['Martes', 'Viernes'],
+      },
+    );
+
+    expect(error).toContain('una frecuencia por día');
+  });
+
+  it('permite la misma ruta en días distintos y rutas distintas el mismo día', () => {
+    expect(
+      validarFrecuenciaPorDia(
+        [existente],
+        {
+          identificador: 'FR-002',
+          origen: 'Pichincha - Quito',
+          destino: 'Tungurahua - Ambato',
+          diasOperacion: ['Miercoles'],
+        },
+      ),
+    ).toBe('');
+    expect(
+      validarFrecuenciaPorDia(
+        [existente],
+        {
+          identificador: 'FR-002',
+          origen: 'Pichincha - Quito',
+          destino: 'Chimborazo - Riobamba',
+          diasOperacion: ['Lunes'],
+        },
+      ),
+    ).toBe('');
+  });
+
+  it('ignora la propia frecuencia para poder editarla', () => {
+    expect(validarFrecuenciaPorDia([existente], { ...existente, diasOperacion: ['Lunes', 'Viernes'] })).toBe('');
+  });
+
+  it('rechaza dos buses distintos para la misma frecuencia en un mismo día', () => {
+    const error = validarBusPorDia(
+      [existente],
+      {
+        identificador: 'FR-002',
+        origen: 'Pichincha - Quito',
+        destino: 'Chimborazo - Riobamba',
+        diasOperacion: ['Lunes'],
+        busesPorDia: { lunes: 12 },
+      },
+    );
+
+    expect(error).toContain('un bus por día');
+    expect(error).toContain('12');
+  });
+
+  it('permite reutilizar un bus en días distintos y no valida buses cuando no se informan', () => {
+    expect(
+      validarBusPorDia(
+        [existente],
+        {
+          identificador: 'FR-002',
+          origen: 'Pichincha - Quito',
+          destino: 'Chimborazo - Riobamba',
+          diasOperacion: ['Martes', 'Miercoles'],
+          busesPorDia: { Martes: 99, Miercoles: 12 },
+        },
+      ),
+    ).toBe('');
+    expect(
+      validarBusPorDia(
+        [existente],
+        {
+          identificador: 'FR-002',
+          origen: 'Pichincha - Quito',
+          destino: 'Tungurahua - Ambato',
+          diasOperacion: ['Lunes'],
+        },
+      ),
+    ).toBe('');
+  });
+
+  it('validarProgramacionDiaria devuelve el primer conflicto', () => {
+    expect(
+      validarProgramacionDiaria(
+        [existente],
+        {
+          identificador: 'FR-002',
+          origen: 'Pichincha - Quito',
+          destino: 'Tungurahua - Ambato',
+          diasOperacion: ['Lunes'],
+          busesPorDia: { Lunes: 12 },
+        },
+      ),
+    ).toContain('una frecuencia por día');
   });
 });

@@ -10,6 +10,24 @@ const busBase = {
   totalAsientos: 40,
   estructura: 'UnPiso' as const,
   estado: 'Activo',
+  marcaChasis: 'Volvo',
+  marcaCarroceria: 'Marcopolo',
+  grupoId: 10,
+  propietario: 'Ana Pérez',
+  plantillaId: 901,
+}
+
+const catalogos = {
+  grupos: [
+    { id: 10, nombre: 'Grupo Central' },
+    { id: 11, nombre: 'Grupo Norte' },
+  ],
+  plantillas: [
+    { id: 901, nombre: 'Sin baño' },
+    { id: 902, nombre: 'Con baño al fondo' },
+  ],
+  marcasChasis: ['Volvo', 'Mercedes-Benz'],
+  marcasCarroceria: ['Marcopolo', 'Busscar'],
 }
 
 function montarModal(props: Record<string, unknown> = {}) {
@@ -17,6 +35,7 @@ function montarModal(props: Record<string, unknown> = {}) {
     props: {
       modelValue: true,
       bus: busBase,
+      ...catalogos,
       loading: false,
       error: '',
       ...props,
@@ -40,6 +59,15 @@ describe('EditarBusModal', () => {
     expect((wrapper.find('#editar-bus-estructura').element as HTMLSelectElement).value).toBe(
       'UnPiso',
     )
+    expect((wrapper.find('#editar-bus-chasis').element as HTMLSelectElement).value).toBe('Volvo')
+    expect((wrapper.find('#editar-bus-carroceria').element as HTMLSelectElement).value).toBe(
+      'Marcopolo',
+    )
+    expect((wrapper.find('#editar-bus-grupo').element as HTMLSelectElement).value).toBe('10')
+    expect((wrapper.find('#editar-bus-propietario').element as HTMLInputElement).value).toBe(
+      'Ana Pérez',
+    )
+    expect((wrapper.find('#editar-bus-plantilla').element as HTMLSelectElement).value).toBe('901')
   })
 
   it('debe emitir save con los datos editados y la estructura seleccionada', async () => {
@@ -49,6 +77,11 @@ describe('EditarBusModal', () => {
     await wrapper.find('#editar-bus-placa').setValue('PBB-5678')
     await wrapper.find('#editar-bus-asientos').setValue('45')
     await wrapper.find('#editar-bus-estructura').setValue('DosPisos')
+    await wrapper.find('#editar-bus-chasis').setValue('Mercedes-Benz')
+    await wrapper.find('#editar-bus-carroceria').setValue('Busscar')
+    await wrapper.find('#editar-bus-grupo').setValue('11')
+    await wrapper.find('#editar-bus-propietario').setValue('Luis Gómez')
+    await wrapper.find('#editar-bus-plantilla').setValue('902')
     await wrapper.find('#form-editar-bus').trigger('submit')
 
     expect(wrapper.emitted('save')).toHaveLength(1)
@@ -58,6 +91,11 @@ describe('EditarBusModal', () => {
       placa: 'PBB-5678',
       totalAsientos: 45,
       estructura: 'DosPisos',
+      marcaChasis: 'Mercedes-Benz',
+      marcaCarroceria: 'Busscar',
+      grupoId: 11,
+      propietario: 'Luis Gómez',
+      plantillaId: 902,
     })
   })
 

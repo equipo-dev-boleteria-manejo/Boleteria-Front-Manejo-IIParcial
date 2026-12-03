@@ -1,9 +1,16 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
-import SelectorDescuentoPasajero, {
-  type PasajeroData,
-} from './SelectorDescuentoPasajero.vue';
+import SelectorDescuentoPasajero from './SelectorDescuentoPasajero.vue';
+
+type CategoriaPasajero = 'GENERAL' | 'TERCERA_EDAD' | 'DISCAPACIDAD' | 'MENOR';
+interface PasajeroData {
+  cedula: string;
+  nombres: string;
+  categoria: CategoriaPasajero;
+  tieneDiscapacidad: boolean;
+  edad: number;
+}
 
 describe('SelectorDescuentoPasajero.vue', () => {
   const initialPasajero: PasajeroData = {

@@ -49,13 +49,16 @@ export class GestionarFrecuenciasUseCase {
     if (Object.keys(cambios).length === 0) {
       throw new FrecuenciaInvalidaException('No se indicaron cambios para la frecuencia');
     }
-    return await this.frecuenciaRepo.actualizar(id, cambios);
+    // `paradas` se sincroniza por separado (el repositorio actualiza la
+    // frecuencia pero no reemplaza entidades de ParadaIntermedia desde un DTO).
+    const { paradas: _paradas, ...cambiosFrecuencia } = cambios;
+    return await this.frecuenciaRepo.actualizar(id, cambiosFrecuencia);
   }
 
   async activar(id: number): Promise<Frecuencia> {
     this.validarId(id, 'frecuencia');
     const frecuencia = await this.obtenerPorId(id);
-    if (frecuencia.estaIncompleta()) {
+    if (!frecuencia.puedeOperar()) {
       throw new FrecuenciaInvalidaException(
         'La frecuencia no tiene paradas: agrega al menos una antes de activarla',
       );
@@ -70,7 +73,18 @@ export class GestionarFrecuenciasUseCase {
 
   async agregarParada(frecuenciaId: number, dto: ParadaIntermediaDto): Promise<ParadaIntermedia> {
     this.validarId(frecuenciaId, 'frecuencia');
-    return await this.frecuenciaRepo.agregarParada(frecuenciaId, this.construirParada(dto));
+    const agregada = await this.frecuenciaRepo.agregarParada(frecuenciaId, this.construirParada(dto));
+    // E4: al quedar las paradas configuradas en orden, el servicio con paradas
+    // que nació inactivo se activa automáticamente (sin Confirmación manual).
+    await this.activarSiCorresponde(frecuenciaId);
+    return agregada;
+  }
+
+  private async activarSiCorresponde(frecuenciaId: number): Promise<void> {
+    const frecuencia = await this.frecuenciaRepo.obtenerPorId(frecuenciaId);
+    if (frecuencia && !frecuencia.esDirecto && !frecuencia.activa && frecuencia.puedeOperar()) {
+      await this.frecuenciaRepo.actualizar(frecuenciaId, { activa: true });
+    }
   }
 
   async actualizarParada(paradaId: number, cambios: Partial<ParadaIntermediaDto>): Promise<ParadaIntermedia> {

@@ -22,7 +22,10 @@ export class ResolverPrecioAsiento {
    * Devuelve un mapa `asientoId -> precioBase`. Lanza si algún asiento no
    * existe o si su tipo no tiene una tarifa activa configurada.
    */
-  async ejecutar(asientoIds: number[]): Promise<Map<number, number>> {
+  async ejecutar(
+    asientoIds: number[],
+    costoBaseFrecuencia?: number,
+  ): Promise<Map<number, number>> {
     const ids = Array.from(new Set(asientoIds));
     if (!ids.length) {
       throw new DomainException(
@@ -31,10 +34,30 @@ export class ResolverPrecioAsiento {
       );
     }
 
+    const usarTarifaBase = costoBaseFrecuencia !== undefined;
+    const tarifaBase = Number(costoBaseFrecuencia ?? 0);
+    if (usarTarifaBase && (!Number.isFinite(tarifaBase) || tarifaBase <= 0)) {
+      throw new DomainException(
+        'La tarifa base de la frecuencia no es válida.',
+        'TARIFA_BASE_INVALIDA',
+      );
+    }
+
     const tipos = await this.seatTypeRepo.obtenerTodos();
     const preciosPorTipo = new Map<string, number>();
     tipos.forEach((tipo) => {
-      preciosPorTipo.set(tipo.nombre.trim().toLowerCase(), tipo.precioBase);
+      const clave = tipo.nombre.trim().toLowerCase();
+      if (usarTarifaBase) {
+        // Normal es la tarifa base: siempre 0 % aunque el catálogo traiga otro valor.
+        const recargo =
+          clave === 'normal' ? 0 : Math.max(0, Number(tipo.recargoPorcentaje ?? 0) || 0);
+        preciosPorTipo.set(
+          clave,
+          Math.round(tarifaBase * (1 + recargo / 100) * 100) / 100,
+        );
+        return;
+      }
+      preciosPorTipo.set(clave, tipo.precioBase);
     });
 
     const precios = new Map<number, number>();

@@ -5,10 +5,14 @@
       <!-- Columna Izquierda: Identidad de Marca y Beneficios (Estilo IHC-Grupo2) -->
       <aside class="hidden overflow-hidden rounded-[2rem] bg-gradient-to-br from-blue-700 via-blue-800 to-indigo-900 p-8 lg:p-10 text-white shadow-2xl lg:flex flex-col justify-between h-full min-h-[580px]">
         <div>
-          <div class="mb-8 inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-1.5 text-xs font-bold tracking-wide backdrop-blur border border-white/20">
+          <router-link
+            to="/"
+            title="Ir a la página principal"
+            class="mb-8 inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-1.5 text-xs font-bold tracking-wide backdrop-blur border border-white/20 transition hover:bg-white/25"
+          >
             <span class="h-2 w-2 rounded-full bg-emerald-300 animate-pulse"></span>
             Cooperativas de Transporte Terrestre del Ecuador
-          </div>
+          </router-link>
 
           <h1 class="max-w-lg text-4xl xl:text-5xl font-black leading-tight tracking-tight">
             Gestión inteligente de pasajes y frecuencias de transporte.
@@ -50,8 +54,8 @@
 
       <!-- Columna Derecha: Tarjeta de Acceso y Formulario -->
       <section class="mx-auto w-full max-w-md">
-        <!-- Logo y Título -->
-        <div class="mb-5 flex items-center justify-center gap-3 lg:justify-start">
+        <!-- Logo y Título (también llevan a la portada) -->
+        <router-link to="/" class="mb-5 flex items-center justify-center gap-3 lg:justify-start" title="Ir a la página principal">
           <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-600 font-black text-white text-xl shadow-lg shadow-blue-500/30">
             B
           </div>
@@ -59,7 +63,7 @@
             <h2 class="font-black text-slate-900 text-base leading-tight">Boletería Front</h2>
             <p class="text-xs text-slate-500 font-medium">Terminales Terrestres del Ecuador</p>
           </div>
-        </div>
+        </router-link>
 
         <!-- Tarjeta Principal Blanca con Backdrop Blur -->
         <div class="rounded-[2rem] border border-white/80 bg-white/95 p-6 sm:p-8 shadow-2xl backdrop-blur-xl">
@@ -269,6 +273,16 @@
               {{ isRegistering ? '¿Ya tienes una cuenta? Inicia sesión' : '¿No tienes cuenta todavía? Regístrate gratis' }}
             </button>
           </div>
+
+          <!-- Acceso directo a la portada pública -->
+          <div class="mt-4 border-t border-slate-100 pt-4 text-center">
+            <router-link
+              to="/"
+              class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+            >
+              ← Volver a la página principal
+            </router-link>
+          </div>
         </div>
       </section>
     </section>
@@ -277,10 +291,32 @@
 
 <script setup lang="ts">
 import { onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '../Composables/useAuth'
+import { useAuthStore } from '../Store/authStore'
+import { destinoTrasAutenticacionDesdeLogin } from '../Utils/destinoInicio'
 
 const router = useRouter()
+const route = useRoute()
+const authStore = useAuthStore()
+
+function destinoTrasLogin(): string {
+  return destinoTrasAutenticacionDesdeLogin(
+    route.query as Record<string, unknown>,
+    { email: authStore.user?.email, rol: authStore.user?.rol },
+    (ruta) => {
+      const resuelta = router.resolve(ruta)
+      return {
+        path: resuelta.path,
+        meta: resuelta.meta as {
+          public?: boolean
+          roles?: string[]
+          superadmin?: boolean
+        },
+      }
+    },
+  )
+}
 
 const {
   email,
@@ -319,13 +355,18 @@ function toggleMode(registering: boolean) {
 async function submit() {
   await handleAuthSubmit()
   if (isAuthenticated.value) {
-    router.push('/')
+    // replace evita que el botón "atrás" del navegador devuelva al login o
+    // a la búsqueda pública una vez que el usuario ya entró a su panel.
+    await router.replace(destinoTrasLogin())
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
+  if (route.query.mode === 'register') {
+    isRegistering.value = true
+  }
   if (isAuthenticated.value) {
-    router.push('/')
+    await router.replace(destinoTrasLogin())
   }
 })
 </script>
