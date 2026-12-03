@@ -445,7 +445,7 @@
           </CardBase>
         </div>
 
-        <div class="space-y-6">
+        <div id="resumen-pago-compra" class="space-y-6">
           <CardBase title="Resumen y pago" class="xl:sticky xl:top-24">
             <div class="space-y-4">
               <div class="rounded-xl bg-slate-50 p-3.5 text-xs">
@@ -1238,8 +1238,9 @@ async function restaurarBorradorCompraSiExiste(): Promise<void> {
     metodoPago.value = borrador.metodoPago
   }
   for (const asientoId of borrador.asientos ?? []) {
-    if (!asientosOcupados.value.includes(asientoId) && !asientosSeleccionados.value.includes(asientoId)) {
-      alternarAsiento(asientoId)
+    const asientoObj = asientosMapa.value.find((a) => a.id === asientoId)
+    if (asientoObj && !asientosOcupados.value.includes(asientoId) && !asientosSeleccionados.value.includes(asientoId)) {
+      alternarAsiento(asientoObj)
     }
   }
   for (const p of borrador.pasajeros ?? []) {
@@ -1252,6 +1253,11 @@ async function restaurarBorradorCompraSiExiste(): Promise<void> {
         esDiscapacitado: p.esDiscapacitado,
       })
     }
+  }
+  if (asientosSeleccionados.value.length > 0) {
+    setTimeout(() => {
+      document.getElementById('resumen-pago-compra')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }, 150)
   }
 }
 
