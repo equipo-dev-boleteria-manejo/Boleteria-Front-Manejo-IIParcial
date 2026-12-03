@@ -109,6 +109,96 @@
           </div>
           <p class="text-[11px] text-slate-400">Configuración física del vehículo.</p>
         </div>
+
+        <div class="space-y-1.5">
+          <label
+            for="editar-bus-chasis"
+            class="block text-xs font-bold uppercase tracking-wider text-slate-600"
+          >
+            Marca de chasis <span class="text-red-500" aria-hidden="true">*</span>
+          </label>
+          <select
+            id="editar-bus-chasis"
+            v-model="marcaChasis"
+            :disabled="loading"
+            required
+            class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 transition-colors focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
+          >
+            <option v-for="marca in marcasChasis" :key="marca" :value="marca">{{ marca }}</option>
+          </select>
+        </div>
+
+        <div class="space-y-1.5">
+          <label
+            for="editar-bus-carroceria"
+            class="block text-xs font-bold uppercase tracking-wider text-slate-600"
+          >
+            Marca de carrocería <span class="text-red-500" aria-hidden="true">*</span>
+          </label>
+          <select
+            id="editar-bus-carroceria"
+            v-model="marcaCarroceria"
+            :disabled="loading"
+            required
+            class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 transition-colors focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
+          >
+            <option v-for="marca in marcasCarroceria" :key="marca" :value="marca">{{ marca }}</option>
+          </select>
+        </div>
+
+        <div class="space-y-1.5">
+          <label
+            for="editar-bus-grupo"
+            class="block text-xs font-bold uppercase tracking-wider text-slate-600"
+          >
+            Grupo operativo <span class="text-red-500" aria-hidden="true">*</span>
+          </label>
+          <select
+            id="editar-bus-grupo"
+            v-model.number="grupoId"
+            :disabled="loading || !grupos.length"
+            required
+            class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 transition-colors focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
+          >
+            <option v-for="grupo in grupos" :key="grupo.id" :value="grupo.id">
+              {{ grupo.nombre }}
+            </option>
+          </select>
+          <p v-if="!grupos.length" class="text-[11px] text-slate-500">
+            No hay grupos disponibles para la cooperativa.
+          </p>
+          <p v-else-if="errorGrupo" class="text-[11px] font-semibold text-red-600">
+            {{ errorGrupo }}
+          </p>
+        </div>
+
+        <InputBase
+          id="editar-bus-propietario"
+          v-model="propietario"
+          label="Socio / dueño"
+          placeholder="Nombre del propietario"
+          :disabled="loading"
+        />
+
+        <div class="space-y-1.5">
+          <label
+            for="editar-bus-plantilla"
+            class="block text-xs font-bold uppercase tracking-wider text-slate-600"
+          >
+            Plantilla de asientos
+          </label>
+          <select
+            id="editar-bus-plantilla"
+            v-model.number="plantillaId"
+            :disabled="loading"
+            class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 transition-colors focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
+          >
+            <option :value="null">Sin plantilla asignada</option>
+            <option v-for="plantilla in plantillas" :key="plantilla.id" :value="plantilla.id">
+              {{ plantilla.nombre }}
+            </option>
+          </select>
+        </div>
       </div>
     </form>
 
@@ -124,7 +214,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import ModalBase from './ModalBase.vue'
 import InputBase from './InputBase.vue'
 import ButtonBase from './ButtonBase.vue'
@@ -139,11 +229,30 @@ interface BusEditable {
   totalAsientos: number
   estructura?: EstructuraBus
   estado?: string
+  marcaChasis?: string
+  marcaCarroceria?: string
+  grupoId?: number | null
+  propietario?: string
+  plantillaId?: number | null
+}
+
+interface OpcionGrupo {
+  id: number
+  nombre: string
+}
+
+interface OpcionPlantilla {
+  id: number
+  nombre: string
 }
 
 interface Props {
   modelValue: boolean
   bus: BusEditable | null
+  grupos?: OpcionGrupo[]
+  plantillas?: OpcionPlantilla[]
+  marcasChasis?: string[]
+  marcasCarroceria?: string[]
   loading?: boolean
   error?: string
 }
@@ -154,9 +263,18 @@ interface GuardarBusPayload {
   placa: string
   totalAsientos: number
   estructura: EstructuraBus
+  marcaChasis: string
+  marcaCarroceria: string
+  grupoId: number
+  propietario: string
+  plantillaId: number | null
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  grupos: () => [],
+  plantillas: () => [],
+  marcasChasis: () => ['Mercedes-Benz', 'Volvo', 'Hino', 'Scania', 'Volkswagen', 'Chevrolet', 'Isuzu'],
+  marcasCarroceria: () => ['Marcopolo', 'Busscar', 'King Long', 'Yutong', 'Higer', 'Ayats', 'Imce'],
   loading: false,
   error: '',
 })
@@ -183,6 +301,13 @@ const {
   initForm,
 } = useBusFormValidation()
 
+const marcaChasis = ref<string>('')
+const marcaCarroceria = ref<string>('')
+const grupoId = ref<number | null>(null)
+const propietario = ref('')
+const plantillaId = ref<number | null>(null)
+const errorGrupo = ref('')
+
 const ESTADOS: Record<string, string> = {
   Activo: 'Activo',
   Inactivo: 'Inactivo',
@@ -204,6 +329,13 @@ function cargarBorrador(bus: BusEditable | null | undefined) {
     totalAsientos: bus.totalAsientos,
     estructura: bus.estructura ?? 'UnPiso',
   })
+
+  marcaChasis.value = bus.marcaChasis ?? props.marcasChasis[0] ?? ''
+  marcaCarroceria.value = bus.marcaCarroceria ?? props.marcasCarroceria[0] ?? ''
+  grupoId.value = bus.grupoId ?? props.grupos[0]?.id ?? null
+  propietario.value = bus.propietario ?? ''
+  plantillaId.value = bus.plantillaId ?? props.plantillas[0]?.id ?? null
+  errorGrupo.value = ''
 }
 
 watch(
@@ -217,7 +349,14 @@ watch(
 function onSubmit() {
   if (props.loading || !props.bus?.id) return
 
-  if (!validateAll()) return
+  errorGrupo.value = ''
+  const grupoSeleccionado = grupoId.value
+  const grupoValido =
+    grupoSeleccionado !== null && props.grupos.some((grupo) => grupo.id === grupoSeleccionado)
+  if (!validateAll() || !grupoValido) {
+    if (!grupoValido) errorGrupo.value = 'Selecciona un grupo de tu cooperativa.'
+    return
+  }
 
   emit('save', {
     id: props.bus.id,
@@ -225,6 +364,11 @@ function onSubmit() {
     placa: String(placa.value).trim(),
     totalAsientos: Number(totalAsientos.value),
     estructura: estructura.value,
+    marcaChasis: marcaChasis.value,
+    marcaCarroceria: marcaCarroceria.value,
+    grupoId: grupoSeleccionado,
+    propietario: propietario.value.trim(),
+    plantillaId: plantillaId.value,
   })
 }
 

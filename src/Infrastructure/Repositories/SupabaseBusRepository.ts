@@ -11,11 +11,19 @@ import type { IBusRepository } from '../../Domain/Repositories/IBusRepository';
 import {
   BusNoEncontradoException,
   BusInvalidoException,
-  PlacaDuplicadaException,
 } from '../../Domain/Exceptions/BusException';
+
+/** Grupo mínimo necesario para el ComboBox de alta de buses. */
+export interface GrupoRemotoBus {
+  id: number;
+  nombre: string;
+  cooperativaId: number | null;
+}
 
 export class SupabaseBusRepository implements IBusRepository {
   private readonly TABLA_BUSES = 'Buses';
+  private readonly TABLA_GRUPOS = 'GruposBuses';
+  private readonly TABLA_COOPERATIVAS = 'Cooperativas';
 
   async obtenerTodos(): Promise<Bus[]> {
     const { data, error } = await supabase
@@ -23,7 +31,7 @@ export class SupabaseBusRepository implements IBusRepository {
       .select('*')
       .order('Numero', { ascending: true });
 
-    if (error) throw new Error(`Error al obtener buses: ${error.message}`);
+    if (error) throw this.errorSupabase('Error al obtener buses', error);
     return (data || []).map((item) => this.mapearBus(item));
   }
 
@@ -35,10 +43,37 @@ export class SupabaseBusRepository implements IBusRepository {
       .order('Numero', { ascending: true });
 
     if (error) {
-      throw new Error(`Error al obtener buses de la cooperativa: ${error.message}`);
+      throw this.errorSupabase('Error al obtener buses de la cooperativa', error);
     }
 
     return (data || []).map((item) => this.mapearBus(item));
+  }
+
+  /** Consulta de apoyo para el formulario: los grupos deben existir en Supabase. */
+  async obtenerGrupos(): Promise<GrupoRemotoBus[]> {
+    const { data, error } = await supabase
+      .from(this.TABLA_GRUPOS)
+      .select('Id,Nombre,CooperativaId');
+
+    if (error) throw this.errorSupabase('Error al obtener grupos', error);
+    return (data || []).map((fila) => ({
+      id: Number(fila.Id),
+      nombre: String(fila.Nombre ?? 'Grupo'),
+      cooperativaId: fila.CooperativaId == null ? null : Number(fila.CooperativaId),
+    }));
+  }
+
+  /** Resuelve el ID real de la cooperativa demo a partir de su RUC. */
+  async resolverCooperativaPorRuc(ruc: string): Promise<number | null> {
+    const { data, error } = await supabase
+      .from(this.TABLA_COOPERATIVAS)
+      .select('Id')
+      .eq('Ruc', ruc)
+      .maybeSingle();
+
+    if (error) throw this.errorSupabase('Error al resolver la cooperativa', error);
+    const id = Number(data?.Id);
+    return Number.isFinite(id) && id > 0 ? id : null;
   }
 
   async obtenerDisponiblesParaOperar(cooperativaId: number): Promise<Bus[]> {
@@ -50,7 +85,7 @@ export class SupabaseBusRepository implements IBusRepository {
       .order('Numero', { ascending: true });
 
     if (error) {
-      throw new Error(`Error al obtener buses disponibles: ${error.message}`);
+      throw this.errorSupabase('Error al obtener buses disponibles', error);
     }
 
     return (data || []).map((item) => this.mapearBus(item));
@@ -64,7 +99,7 @@ export class SupabaseBusRepository implements IBusRepository {
       .single();
 
     if (error && error.code !== 'PGRST116') {
-      throw new Error(`Error al obtener bus: ${error.message}`);
+      throw this.errorSupabase('Error al obtener bus', error);
     }
 
     return data ? this.mapearBus(data) : null;
@@ -78,7 +113,7 @@ export class SupabaseBusRepository implements IBusRepository {
       .single();
 
     if (error && error.code !== 'PGRST116') {
-      throw new Error(`Error al obtener bus por placa: ${error.message}`);
+      throw this.errorSupabase('Error al obtener bus por placa', error);
     }
 
     return data ? this.mapearBus(data) : null;
@@ -93,7 +128,7 @@ export class SupabaseBusRepository implements IBusRepository {
       .single();
 
     if (error && error.code !== 'PGRST116') {
-      throw new Error(`Error al obtener bus por número: ${error.message}`);
+      throw this.errorSupabase('Error al obtener bus por número', error);
     }
 
     return data ? this.mapearBus(data) : null;
@@ -104,11 +139,9 @@ export class SupabaseBusRepository implements IBusRepository {
       throw new BusInvalidoException();
     }
 
-    const busExistente = await this.obtenerPorPlaca(bus.placa);
-    if (busExistente) {
-      throw new PlacaDuplicadaException(bus.placa);
-    }
-
+    // La unicidad de placa ya la valida CrearBus con obtenerPorPlaca(). Repetir
+    // aquí la consulta duplicaba el viaje de red y era la causa del mensaje
+    // "Error al obtener bus por placa: Failed to fetch" antes del INSERT.
     const datosInsert = this.mapearBusADatos(bus);
     const { data, error } = await supabase
       .from(this.TABLA_BUSES)
@@ -116,7 +149,7 @@ export class SupabaseBusRepository implements IBusRepository {
       .select()
       .single();
 
-    if (error) throw new Error(`Error al crear bus: ${error.message}`);
+    if (error) throw this.errorSupabase('Error al crear bus', error);
     return this.mapearBus(data);
   }
 
@@ -138,6 +171,11 @@ export class SupabaseBusRepository implements IBusRepository {
     busActualizado.marcaCarroceria = bus.marcaCarroceria ?? busActual.marcaCarroceria;
     busActualizado.anio = bus.anio ?? busActual.anio;
     busActualizado.fotoUrl = bus.fotoUrl ?? busActual.fotoUrl;
+    busActualizado.grupoId = bus.grupoId !== undefined ? bus.grupoId : busActual.grupoId;
+    busActualizado.propietario =
+      bus.propietario !== undefined ? bus.propietario : busActual.propietario;
+    busActualizado.plantillaId =
+      bus.plantillaId !== undefined ? bus.plantillaId : busActual.plantillaId;
     busActualizado.estructura = bus.estructura ?? busActual.estructura;
 
     const { data, error } = await supabase
@@ -147,7 +185,7 @@ export class SupabaseBusRepository implements IBusRepository {
       .select()
       .single();
 
-    if (error) throw new Error(`Error al actualizar bus: ${error.message}`);
+    if (error) throw this.errorSupabase('Error al actualizar bus', error);
     return this.mapearBus(data);
   }
 
@@ -159,7 +197,7 @@ export class SupabaseBusRepository implements IBusRepository {
       .select()
       .single();
 
-    if (error) throw new Error(`Error al cambiar estado del bus: ${error.message}`);
+    if (error) throw this.errorSupabase('Error al cambiar estado del bus', error);
     return this.mapearBus(data);
   }
 
@@ -169,7 +207,27 @@ export class SupabaseBusRepository implements IBusRepository {
       .update({ Estado: EstadoBus.INACTIVO })
       .eq('Id', id);
 
-    if (error) throw new Error(`Error al eliminar bus lógicamente: ${error.message}`);
+    if (error) throw this.errorSupabase('Error al eliminar bus lógicamente', error);
+  }
+
+  /**
+   * Los errores de RLS son confusos en la UI: se conserva el mensaje original
+   * pero se añade la acción concreta que debe hacer el operador.
+   */
+  private errorSupabase(operacion: string, error: { message?: string }): Error {
+    const detalle = String(error?.message ?? 'Error desconocido');
+    const esRed = /failed to fetch|networkerror|fetchfailed|load failed|network request failed/i.test(detalle);
+    if (esRed) {
+      return new Error(
+        `${operacion}: no se pudo conectar con Supabase (${detalle}). ` +
+          'Revisa VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY en .env, reinicia el servidor de desarrollo y comprueba que el proyecto de Supabase no esté pausado.',
+      );
+    }
+    const esRls = /row-level security/i.test(detalle);
+    const accion = esRls
+      ? '. La sesión no tiene permisos o hay una política RLS antigua: vuelve a iniciar sesión y aplica supabase/rls-policies.sql en el SQL Editor.'
+      : '';
+    return new Error(`${operacion}: ${detalle}${accion}`);
   }
 
   private mapearBus(data: any): Bus {
@@ -186,6 +244,9 @@ export class SupabaseBusRepository implements IBusRepository {
     bus.marcaCarroceria = data.MarcaCarroceria ?? data.marca_carroceria;
     bus.anio = data.Anio ?? data.anio;
     bus.fotoUrl = data.FotoUrl ?? data.foto_url;
+    bus.grupoId = data.GrupoId ?? data.grupo_id ?? null;
+    bus.propietario = data.Propietario ?? data.propietario ?? undefined;
+    bus.plantillaId = data.PlantillaId ?? data.plantilla_id ?? null;
     bus.estructura = (data.Estructura ?? data.estructura ?? 'UnPiso') as EstructuraBus;
     const rawCreatedAt = data.CreatedAt ?? data.created_at;
     bus.createdAt = rawCreatedAt ? new Date(rawCreatedAt) : undefined;
@@ -202,6 +263,9 @@ export class SupabaseBusRepository implements IBusRepository {
       MarcaCarroceria: bus.marcaCarroceria ?? null,
       Anio: bus.anio ?? null,
       FotoUrl: bus.fotoUrl ?? null,
+      GrupoId: bus.grupoId ?? null,
+      Propietario: bus.propietario?.trim() || null,
+      PlantillaId: bus.plantillaId ?? null,
       Estructura: bus.estructura ?? 'UnPiso',
       Estado: bus.estado,
     };
